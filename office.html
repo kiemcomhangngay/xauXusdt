@@ -344,10 +344,19 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     r.stats = {wins30: r.wins30, losses30: r.losses30, win30: n ? Math.round(1000 * r.wins30 / n) / 10 : null};
     return r;
   }
+  // Leo 27/11: a signal room's "fills / TP / SL" are its signal book following the price, not orders on the exchange:
+  // say so, and show only events from the admin date on (by the event's own time).
+  function sigText(t) {
+    return String(t || "").replace(/^Khớp /, "Tín hiệu chạm giá vào ").replace(/^Chạm TP (.*)$/, "Tín hiệu chạm TP $1 (theo dõi)")
+      .replace(/^Dính SL (.*)$/, "Tín hiệu chạm SL $1 (theo dõi)").replace(/^Hết hạn chờ /, "Tín hiệu hết hạn chờ ").replace(/^Đóng lời /, "Tín hiệu đóng lời ")
+      .replace(/^Đóng lỗ /, "Tín hiệu đóng lỗ ").replace(/^Hủy /, "Tín hiệu hủy ");
+  }
+  function sinceMs() { return (site && site.since) || 0; }
   function roomLog(r) {
-    if (r.id === "main" && siteOk) return siteNumbers().log;
-    var g = r.id !== "main" ? sigNumbers(room(r)) : null;
-    return g ? g.log : ((room(r) || {}).log || []);
+    if (r.id === "main") return siteOk ? siteNumbers().log : ((room(r) || {}).log || []);
+    var g = sigNumbers(room(r)), since = sinceMs();
+    var list = g ? g.log : ((room(r) || {}).log || []).filter(function (e) { return (e.at || 0) >= since; });
+    return list.map(function (e) { return {at: e.at, text: sigText(e.text)}; });
   }
   function result(usd, pct, showUsd) {
     if (showUsd) return [money(usd), usd >= 0 ? "up" : "dn"];
@@ -580,7 +589,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
       if (d && d.trades) { d.trades.forEach(function (t) { if (t.c && /^(TP|SL)$/.test(t.s)) out.push({r: r, k: r.id + "|" + t.a + "|" + t.c, st: t.s, side: t.side === "LONG" ? "MUA" : "BÁN", metal: t.metal}); }); return; }
       // v1.0.14 sends no trade list: its event lines ("Chạm TP BÁN VÀNG" / "Dính SL ...") tell the same.
       ((d && d.log) || []).forEach(function (e) {
-        var m = /^(Chạm TP|Dính SL) (MUA|BÁN) (\S+)/.exec(e.text || ""); if (!m) return;
+        var m = /^(Chạm TP|Dính SL) (MUA|BÁN) (\S+)/.exec(e.text || ""); if (!m || (e.at || 0) < sinceMs()) return;
         out.push({r: r, k: r.id + "|log|" + e.at + "|" + e.text, st: m[1] === "Chạm TP" ? "TP" : "SL", side: m[2], metal: ({"VÀNG": "GOLD", "BẠC": "SILVER", "DẦU": "OIL"})[m[3]] || m[3]});
       });
     });
@@ -591,7 +600,8 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     if (!seenClose) { if (officeOk == null) return; seenClose = {}; list.forEach(function (x) { seenClose[x.k] = 1; }); return; }
     list.forEach(function (x) {
       if (seenClose[x.k]) return; seenClose[x.k] = 1;
-      var what = (x.st === "TP" ? "chạm TP " : "dính SL ") + x.side + " " + (METAL[x.metal] || x.metal || "");
+      var what = (x.r.id === "main" ? "" : "tín hiệu ") + (x.st === "TP" ? "chạm TP " : (x.r.id === "main" ? "dính SL " : "chạm SL ")) + x.side + " " + (METAL[x.metal] || x.metal || "")
+        + (x.r.id === "main" ? "" : " (theo dõi giá, không phải lệnh thật)");
       if (x.st === "TP") celebrate(x.r, what); else grumble(x.r, what);
     });
   }
