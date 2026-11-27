@@ -279,25 +279,42 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   function pressed() { var m = office.main; return (m && m.pressed) || {}; }
 
   // Main bot numbers from its signal page snapshot (cyberwhale): open trades, today's / 7 days' result.
+  // Leo 27/11: the main bot's room counts only what its signal page shows (cyberwhale is already cut by the admin settings
+  // "trang_tu_ngay" / "trang_demo"), minus the trade the private page hides (same list as index.html).
+  var HIDE = [{metal: "GOLD", side: "BÁN", manual: true, from: Date.UTC(2026, 10, 21, 8, 35), to: Date.UTC(2026, 10, 21, 8, 45), entry: 3549.41}];
+  function hidden(t) { return HIDE.some(function (h) { var at = t.fillAt || t.signalAt || 0;
+    return t.metal === h.metal && t.side === h.side && !!t.manual === h.manual && at >= h.from && at < h.to && Math.abs((t.entry || 0) - h.entry) < 0.5; }); }
+  function siteTrades() { return ((site && site.trades) || []).filter(function (t) { return t && !hidden(t); }); }
+  var CLOSED = {TP: "Chạm TP", SL: "Dính SL", LOI: "Đóng lời", LO: "Đóng lỗ", HOA: "Hòa vốn", HH: "Hết hạn chờ", HUY: "Hủy"};
   function siteNumbers() {
-    var tr = (site && site.trades) || [], now = Date.now(), today = vnDay(now), r = {open: 0, pending: 0, todayUsd: 0, weekUsd: 0, todayPct: 0, weekPct: 0, hasUsd: false};
+    var tr = siteTrades(), now = Date.now(), today = vnDay(now),
+        r = {open: 0, pending: 0, todayUsd: 0, weekUsd: 0, todayPct: 0, weekPct: 0, hasUsd: false, today: 0, wins30: 0, losses30: 0, log: []};
     tr.forEach(function (t) {
-      if (!t) return;
       if (t.status === "CHAY") r.open++; else if (t.status === "CHO") r.pending++;
+      if (!t.manual && t.signalAt && vnDay(t.signalAt) === today) r.today++;
+      var metal = METAL[t.metal] || t.metal || "", side = t.side || "";
+      if (t.signalAt && now - t.signalAt < 3 * 86400e3) r.log.push({at: t.signalAt, text: (t.manual ? "Lệnh tay " : "Tín hiệu ") + side + " " + metal + " " + px(t.entry)});
+      if (t.fillAt && now - t.fillAt < 3 * 86400e3) r.log.push({at: t.fillAt, text: "Khớp " + side + " " + metal + " " + px(t.entry)});
+      if (t.closedAt && now - t.closedAt < 3 * 86400e3) r.log.push({at: t.closedAt, text: (CLOSED[t.status] || "Đóng") + " " + side + " " + metal});
       if (!t.closedAt || /^(HH|HUY)$/.test(t.status)) return;
+      if (!t.manual && now - t.closedAt < 30 * 86400e3) { if (/^(TP|LOI)$/.test(t.status)) r.wins30++; else if (/^(SL|LO)$/.test(t.status)) r.losses30++; }
       var usd = t.netUsd, pct = t.pnlPct || 0;
       if (usd != null) r.hasUsd = true;
       if (vnDay(t.closedAt) === today) { r.todayUsd += usd || 0; r.todayPct += pct; }
       if (now - t.closedAt < 7 * 86400e3) { r.weekUsd += usd || 0; r.weekPct += pct; }
     });
+    r.log.sort(function (a, b) { return b.at - a.at; }); r.log = r.log.slice(0, 10);
+    var n = r.wins30 + r.losses30;
+    r.stats = {wins30: r.wins30, losses30: r.losses30, win30: n ? Math.round(1000 * r.wins30 / n) / 10 : null};
     r.showUsd = !!(site && site.showUsd) && r.hasUsd;
     return r;
   }
+  function roomLog(r) { return r.id === "main" && siteOk ? siteNumbers().log : ((room(r) || {}).log || []); }
   function result(usd, pct, showUsd) {
     if (showUsd) return [money(usd), usd >= 0 ? "up" : "dn"];
     return [(pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(1) + "%", pct >= 0 ? "up" : "dn"];
   }
-  function win30(d, full) { var s = d && d.stats; return s && s.win30 != null ? (full ? s.win30 + "% (" + s.wins30 + " / " + (s.wins30 + s.losses30) + " lệnh)" : Math.round(s.win30) + "%") : "—"; }
+  function win30(d, full) { var s = d && d.stats || d; return s && s.win30 != null ? (full ? s.win30 + "% (" + s.wins30 + " / " + (s.wins30 + s.losses30) + " lệnh)" : Math.round(s.win30) + "%") : "—"; }
 
   // Each room: status line + 3 numbers for the panel, more rows for the detail card, its log.
   function view(r) {
@@ -325,13 +342,13 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     if (!d) return {state: "off", label: "CHƯA NỐI", rows: [["Cần", "bản bot mới"], ["Gửi số", "chưa có"]],
       more: [["Ghi chú", r.id === "main" ? "Cài bản bot chính mới (v1.9.99) để phòng này có số." : "Cài bản tín hiệu mới (v1.0.14) và điền link nút vào lệnh."]], log: []};
     var label = on ? (r.id === "main" ? (d.paused ? "DỪNG VÀO LỆNH" : d.live ? (d.testnet ? "LIVE DEMO" : "LIVE THẬT") : "GIẤY") : "ĐANG CHẠY") : "MẤT KẾT NỐI · " + when(d.updated);
-    var log = (d.log || []).map(function (e) { return [when(e.at), e.text]; });
+    var log = roomLog(r).map(function (e) { return [when(e.at), e.text]; });
     if (r.id === "main") {
       var sn = siteNumbers(), td = result(sn.todayUsd, sn.todayPct, sn.showUsd), wk = result(sn.weekUsd, sn.weekPct, sn.showUsd);
       return {state: on ? (d.paused ? "soon" : "run") : "off", label: label,
-        rows: [["Lệnh đang mở", siteOk ? String(sn.open) : String(s.open || 0)], ["Lãi / lỗ hôm nay", siteOk ? td[0] : "—", siteOk ? td[1] : ""], ["Win 30 ngày", win30(d)]],
-        more: [["Win 30 ngày (chi tiết)", win30(d, true)], ["Chiến lược", d.strategy || d.tag || "—"], ["Lệnh chờ", String(siteOk ? sn.pending : s.pending || 0)], ["Lãi / lỗ 7 ngày", siteOk ? wk[0] : "—"],
-          ["Tín hiệu hôm nay", String(s.today || 0)], ["Chờ bấm", String(s.waiting || 0)], ["Cập nhật", when(d.updated)]], log: log};
+        rows: [["Lệnh đang mở", siteOk ? String(sn.open) : String(s.open || 0)], ["Lãi / lỗ hôm nay", siteOk ? td[0] : "—", siteOk ? td[1] : ""], ["Win 30 ngày", win30(siteOk ? sn.stats : d)]],
+        more: [["Win 30 ngày (chi tiết)", win30(siteOk ? sn.stats : d, true)], ["Chiến lược", d.strategy || d.tag || "—"], ["Lệnh chờ", String(siteOk ? sn.pending : s.pending || 0)], ["Lãi / lỗ 7 ngày", siteOk ? wk[0] : "—"],
+          ["Tín hiệu hôm nay", String(siteOk ? sn.today : s.today || 0)], ["Chờ bấm", String(s.waiting || 0)], ["Cập nhật", when(d.updated)]], log: log};
     }
     return {state: on ? "run" : "off", label: label,
       rows: [["Tín hiệu hôm nay", String(s.today || 0)], ["Chờ bấm", String(s.waiting || 0), s.waiting ? "g" : ""], ["Win 30 ngày", win30(d)]],
@@ -340,7 +357,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
 
   function allLog() {
     var out = [];
-    BOT_ROOMS.forEach(function (r) { var d = room(r); (d && d.log || []).forEach(function (e) { out.push({at: e.at, room: r.name, text: e.text}); }); });
+    BOT_ROOMS.forEach(function (r) { roomLog(r).forEach(function (e) { out.push({at: e.at, room: r.name, text: e.text}); }); });
     out.sort(function (a, b) { return b.at - a.at; });
     return out.map(function (e) { return [when(e.at), e.room + ": " + e.text, e.room, e.text]; });
   }
@@ -407,7 +424,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     var d = room(r);
     if (r.key) {
       if (!online(d)) return [];
-      var l = (d.log || []).slice(0, 3).map(function (e) { return e.text; });
+      var l = roomLog(r).slice(0, 3).map(function (e) { return e.text; });
       if (d.stats && d.stats.waiting) l.push(d.stats.waiting + " tín hiệu chờ bấm");
       return l.length ? l : ["Đang canh nến…"];
     }
