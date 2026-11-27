@@ -326,9 +326,11 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   }
   // Signal rooms (v1.0.15+ send their trade list): counted from the same date as the signal page ("since" in cyberwhale,
   // from the admin setting trang_tu_ngay). Older copies only send totals, used as they are.
+  // The signal page keeps the admin date in cyberwhale/stats/since (ms; missing = no date set).
+  function sinceMs() { return (site && ((site.stats && site.stats.since) || site.since)) || 0; }
   function sigNumbers(d) {
     if (!d || !d.trades) return null;
-    var since = (site && site.since) || 0, now = Date.now(), today = vnDay(now), r = {today: 0, wins30: 0, losses30: 0, open: 0, log: []};
+    var since = sinceMs(), now = Date.now(), today = vnDay(now), r = {today: 0, wins30: 0, losses30: 0, open: 0, log: []};
     d.trades.forEach(function (t) {
       if (!t || (t.a || 0) < since) return;
       var side = t.side === "LONG" ? "MUA" : "BÁN", metal = METAL[t.metal] || t.metal || "";
@@ -351,7 +353,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
       .replace(/^Dính SL (.*)$/, "Tín hiệu chạm SL $1 (theo dõi)").replace(/^Hết hạn chờ /, "Tín hiệu hết hạn chờ ").replace(/^Đóng lời /, "Tín hiệu đóng lời ")
       .replace(/^Đóng lỗ /, "Tín hiệu đóng lỗ ").replace(/^Hủy /, "Tín hiệu hủy ");
   }
-  function sinceMs() { return (site && site.since) || 0; }
+
   function roomLog(r) {
     if (r.id === "main") return siteOk ? siteNumbers().log : ((room(r) || {}).log || []);
     var g = sigNumbers(room(r)), since = sinceMs();
@@ -402,7 +404,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     var g = sigNumbers(d);
     return {state: on ? "run" : "off", label: label,
       rows: [["Tín hiệu hôm nay", String(g ? g.today : s.today || 0)], ["Chờ bấm", String(s.waiting || 0), s.waiting ? "g" : ""], ["Win 30 ngày", win30(g ? g.stats : d)]],
-      more: [["Win 30 ngày (chi tiết)", win30(g ? g.stats : d, true)], ["Tính từ", g && site && site.since ? when(site.since) + " (cài đặt admin)" : "30 ngày gần nhất (sổ của bot)"],
+      more: [["Win 30 ngày (chi tiết)", win30(g ? g.stats : d, true)], ["Tính từ", g && sinceMs() ? when(sinceMs()) + " (cài đặt admin)" : g ? "30 ngày gần nhất (admin chưa đặt mốc)" : "30 ngày gần nhất (sổ của bot)"],
         ["Chiến lược", d.strategy || d.tag || "—"], ["Lệnh trong sổ tín hiệu", String(g ? g.open : (s.open || 0) + (s.pending || 0))], ["Nút vào lệnh", d.buttons === false ? "tắt" : "bật"], ["Cập nhật", when(d.updated)]], log: log};
   }
 
