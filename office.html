@@ -404,7 +404,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     var g = sigNumbers(d);
     return {state: on ? "run" : "off", label: label,
       rows: [["Tín hiệu hôm nay", String(g ? g.today : s.today || 0)], ["Chờ bấm", String(s.waiting || 0), s.waiting ? "g" : ""], ["Win 30 ngày", win30(g ? g.stats : d)]],
-      more: [["Win 30 ngày (chi tiết)", win30(g ? g.stats : d, true)], ["Tính từ", g && sinceMs() ? when(sinceMs()) + " (cài đặt admin)" : g ? "30 ngày gần nhất (admin chưa đặt mốc)" : "30 ngày gần nhất (sổ của bot)"],
+      more: [["Win 30 ngày (chi tiết)", win30(g ? g.stats : d, true)], ["Tính từ", g && sinceMs() ? new Date(sinceMs()).toLocaleString("vi-VN", {timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit"}) + " (cài đặt admin)" : g ? "30 ngày gần nhất (admin chưa đặt mốc)" : "30 ngày gần nhất (sổ của bot)"],
         ["Chiến lược", d.strategy || d.tag || "—"], ["Lệnh trong sổ tín hiệu", String(g ? g.open : (s.open || 0) + (s.pending || 0))], ["Nút vào lệnh", d.buttons === false ? "tắt" : "bật"], ["Cập nhật", when(d.updated)]], log: log};
   }
 
