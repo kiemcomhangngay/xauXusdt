@@ -85,15 +85,29 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
 .hud .st i { width: .5cqw; height: .5cqw; border-radius: 50%; background: currentColor; box-shadow: 0 0 .6cqw currentColor; animation: blink 1.6s ease-in-out infinite; flex: none; }
 .hud.off .st i { animation: none; box-shadow: none; }
 @keyframes blink { 50% { opacity: .35; } }
-.walker { position: absolute; left: 0; top: 0; width: 1cqw; height: 2cqw; transform: translate(-50%, -100%); pointer-events: none; will-change: left, top; transition: opacity .6s; }
+.walker { position: absolute; left: 0; top: 0; width: 1cqw; height: 2cqw; transform: translate(-50%, -100%) scale(1.15); transform-origin: 50% 100%; pointer-events: none; will-change: left, top; transition: opacity .6s; }
 .walker.off { opacity: .35; }
 .walker .head { position: absolute; left: 50%; top: 0; width: .62cqw; height: .62cqw; border-radius: 50%; transform: translateX(-50%); background: #f2d2b0; }
-.walker .body { position: absolute; left: 50%; top: .6cqw; width: .78cqw; height: 1.05cqw; border-radius: .35cqw .35cqw .2cqw .2cqw; transform: translateX(-50%); background: var(--c); box-shadow: 0 0 .6cqw color-mix(in srgb, var(--c) 70%, transparent); }
+.walker .body { position: absolute; left: 50%; top: .6cqw; width: .78cqw; height: 1.05cqw; border-radius: .35cqw .35cqw .2cqw .2cqw; transform: translateX(-50%); background: var(--c); border: .06cqw solid rgba(0,0,0,.55); box-shadow: 0 0 .6cqw color-mix(in srgb, var(--c) 70%, transparent); }
 .walker .legs { position: absolute; left: 50%; top: 1.55cqw; width: .5cqw; height: .45cqw; transform: translateX(-50%); background: #1d2836; border-radius: 0 0 .15cqw .15cqw; }
 .walker .shadow { position: absolute; left: 50%; bottom: -.25cqw; width: 1.1cqw; height: .35cqw; transform: translateX(-50%); background: rgba(0,0,0,.5); border-radius: 50%; }
 .walker .bub { position: absolute; left: 50%; bottom: 2.4cqw; transform: translateX(-50%); background: #f6f9fc; color: #0b1520; font-size: .7cqw; font-weight: 600; white-space: nowrap; padding: .22cqw .55cqw; border-radius: .45cqw; opacity: 0; transition: opacity .3s; }
 .walker .bub::after { content: ""; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: .3cqw solid transparent; border-top-color: #f6f9fc; }
 .walker .bub.on { opacity: 1; }
+.walker.sit .legs { display: none; }
+.walker.sit .body { height: .8cqw; }
+.walker.sit .head { animation: type 1.1s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes type { 50% { transform: translate(-50%, .1cqw); } }
+.walker.cheer { animation: cheer .5s ease-in-out infinite alternate; }
+@keyframes cheer { to { margin-top: -.5cqw; } }
+.walker.cheer .body::after { content: "🍺"; position: absolute; right: -.75cqw; top: -.1cqw; font-size: .75cqw; }
+.cafe { position: absolute; transform: translate(-50%, -100%); font-size: 1.1cqw; filter: drop-shadow(0 0 .5cqw #ffb547); pointer-events: none; }
+.spark { position: absolute; width: .45cqw; height: .45cqw; border-radius: 50%; background: var(--k); box-shadow: 0 0 .6cqw var(--k), 0 0 1.2cqw var(--k); pointer-events: none; z-index: 2000; animation: spark 1.6s cubic-bezier(.15,.7,.3,1) forwards; }
+@keyframes spark { 0% { transform: translate(-50%, -50%) scale(1.3); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y) + 1.6cqw)) scale(.4); opacity: 0; } }
+.sign.tp, .hud.tp { animation: tpflash .7s ease-in-out 6 alternate; }
+.sign.sl, .hud.sl { animation: slflash .7s ease-in-out 6 alternate; }
+@keyframes tpflash { to { box-shadow: 0 0 2cqw #36d58f, inset 0 0 1cqw #36d58f; background: rgba(54,213,143,.25); } }
+@keyframes slflash { to { box-shadow: 0 0 2cqw #ff5f6d, inset 0 0 1cqw #ff5f6d; background: rgba(255,95,109,.22); } }
 
 .ticker { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 9px; background: var(--deck); padding: 6px 12px; overflow: hidden; }
 .ticker b { color: var(--sell); font-size: 11px; letter-spacing: .12em; white-space: nowrap; }
@@ -154,7 +168,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #login { margin: 8vh 16px 0; }
 }
-@media (prefers-reduced-motion: reduce) { .ticker .run, .holo, .ring, .hud .st i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ticker .run, .holo, .ring, .hud .st i, .walker.sit .head, .walker.cheer { animation: none; } }
 </style>
 </head>
 <body>
@@ -180,7 +194,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
         <button class="item" type="button" id="goSigs">Tín hiệu đang chờ <span class="count" id="mWait"></span></button>
       </nav></div>
       <div><h4>Công cụ</h4><nav>
-        <span class="item" style="cursor:default">AI phân tích <span class="soon">sắp có</span></span>
+        <span class="item" style="cursor:default">AI nhận xét <span class="count">Telegram</span></span>
         <a class="item" href="admin.html">Cài đặt (web admin)</a>
       </nav></div>
     </div>
@@ -195,6 +209,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
       <h1>CONTROL TOWER · Văn phòng bot</h1>
       <span class="pill" id="pMain"><span class="dot"></span>Bot chính</span>
       <span class="pill" id="pLink"><span class="dot"></span>Đang nối…</span>
+      <button class="pill" id="snd" type="button" style="cursor:pointer;font:inherit;font-size:inherit"></button>
       <span class="pill" id="clock">--:-- giờ VN</span>
     </div>
 
@@ -265,7 +280,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     {id: "h4", key: "tinhieu_h4ma200", c: "#45e07a", name: "H4 MA200", tag: "BOT TÍN HIỆU", sign: [1270, 276, 160, 46], hud: [1470, 330], floor: [[1300, 455], [1440, 450], [1370, 420]]},
     {id: "ha", key: "tinhieu_heikinashi", c: "#ff4fb4", name: "HEIKIN ASHI", tag: "BOT TÍN HIỆU", sign: [125, 506, 218, 46], hud: [20, 760], floor: [[160, 690], [320, 700], [240, 650]]},
     {id: "desk", key: "", c: "#f0b94d", name: "QUẦY LỆNH", tag: "NÚT BẤM → BOT CHÍNH", sign: [556, 528, 194, 50], hud: [470, 790], floor: [[560, 760], [740, 760], [650, 720]]},
-    {id: "ai", key: "", c: "#8f7bff", name: "PHÒNG AI", tag: "PHÂN TÍCH · SẮP CÓ", sign: [950, 528, 213, 50], hud: [1010, 790], floor: [[960, 760], [1120, 760], [1040, 730]]},
+    {id: "ai", key: "", c: "#8f7bff", name: "PHÒNG AI", tag: "AI NHẬN XÉT TÍN HIỆU", sign: [950, 528, 213, 50], hud: [1010, 790], floor: [[960, 760], [1120, 760], [1040, 730]]},
     {id: "op", key: "tinhieu_opmlp", c: "#ff9a3d", name: "OP + MLP", tag: "BOT TÍN HIỆU", sign: [1330, 506, 218, 46], hud: [1468, 760], floor: [[1360, 700], [1520, 690], [1440, 650]]}
   ];
   var BOT_ROOMS = ROOMS.filter(function (r) { return r.key; });
@@ -309,7 +324,31 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     r.showUsd = !!(site && site.showUsd) && r.hasUsd;
     return r;
   }
-  function roomLog(r) { return r.id === "main" && siteOk ? siteNumbers().log : ((room(r) || {}).log || []); }
+  // Signal rooms (v1.0.15+ send their trade list): counted from the same date as the signal page ("since" in cyberwhale,
+  // from the admin setting trang_tu_ngay). Older copies only send totals, used as they are.
+  function sigNumbers(d) {
+    if (!d || !d.trades) return null;
+    var since = (site && site.since) || 0, now = Date.now(), today = vnDay(now), r = {today: 0, wins30: 0, losses30: 0, open: 0, log: []};
+    d.trades.forEach(function (t) {
+      if (!t || (t.a || 0) < since) return;
+      var side = t.side === "LONG" ? "MUA" : "BÁN", metal = METAL[t.metal] || t.metal || "";
+      if (t.s === "CHAY" || t.s === "CHO") r.open++;
+      if (!t.m && vnDay(t.a) === today) r.today++;
+      if (now - t.a < 3 * 86400e3) r.log.push({at: t.a, text: (t.m ? "Lệnh tay " : "Tín hiệu ") + side + " " + metal + " " + px(t.e)});
+      if (t.f && now - t.f < 3 * 86400e3) r.log.push({at: t.f, text: "Khớp " + side + " " + metal + " " + px(t.e)});
+      if (t.c && now - t.c < 3 * 86400e3) r.log.push({at: t.c, text: (CLOSED[t.s] || "Đóng") + " " + side + " " + metal});
+      if (!t.m && t.c && now - t.c < 30 * 86400e3) { if (/^(TP|LOI)$/.test(t.s)) r.wins30++; else if (/^(SL|LO)$/.test(t.s)) r.losses30++; }
+    });
+    r.log.sort(function (a, b) { return b.at - a.at; }); r.log = r.log.slice(0, 10);
+    var n = r.wins30 + r.losses30;
+    r.stats = {wins30: r.wins30, losses30: r.losses30, win30: n ? Math.round(1000 * r.wins30 / n) / 10 : null};
+    return r;
+  }
+  function roomLog(r) {
+    if (r.id === "main" && siteOk) return siteNumbers().log;
+    var g = r.id !== "main" ? sigNumbers(room(r)) : null;
+    return g ? g.log : ((room(r) || {}).log || []);
+  }
   function result(usd, pct, showUsd) {
     if (showUsd) return [money(usd), usd >= 0 ? "up" : "dn"];
     return [(pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(1) + "%", pct >= 0 ? "up" : "dn"];
@@ -328,8 +367,9 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     }
     if (r.id === "bt") return {state: "idle", label: "CHẠY TRÊN MÁY", rows: [["Ứng dụng", "BACKTEST"], ["Kết quả", "xem trong app"]],
       more: [["Cách dùng", "mở app BACKTEST trên máy"], ["Số trên web", "chưa nối (app không chạy liên tục)"]], log: []};
-    if (r.id === "ai") return {state: "soon", label: "SẮP CÓ", rows: [["Trạng thái", "Sắp có", "g"], ["Đợi", "Leo chốt"]],
-      more: [["Lớp canh", "mỗi 15 phút (đề xuất)"], ["Phân tích sâu", "≥ 2 giờ / lần (đề xuất)"]], log: []};
+    if (r.id === "ai") return {state: "idle", label: "AI NHẬN XÉT", rows: [["Nhận xét", "mỗi tín hiệu"], ["Xem ở", "Telegram", "g"]],
+      more: [["Đang có", "AI (Claude) nhận xét mỗi tín hiệu bot chính vào lệnh, gửi Telegram"], ["Bật / tắt", "admin › ai_nhanxet"],
+        ["Số trên web", "chưa nối (cần bản bot chính mới)"], ["AI phân tích thị trường liên tục", "chưa làm, chờ Leo chốt"]], log: []};
     if (r.id === "desk") {
       var p = pressed(), placed = 0, filled = 0;
       Object.keys(p).forEach(function (k) { if (p[k] === "placed") placed++; else if (p[k] === "filled") filled++; });
@@ -350,9 +390,11 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
         more: [["Win 30 ngày (chi tiết)", win30(siteOk ? sn.stats : d, true)], ["Chiến lược", d.strategy || d.tag || "—"], ["Lệnh chờ", String(siteOk ? sn.pending : s.pending || 0)], ["Lãi / lỗ 7 ngày", siteOk ? wk[0] : "—"],
           ["Tín hiệu hôm nay", String(siteOk ? sn.today : s.today || 0)], ["Chờ bấm", String(s.waiting || 0)], ["Cập nhật", when(d.updated)]], log: log};
     }
+    var g = sigNumbers(d);
     return {state: on ? "run" : "off", label: label,
-      rows: [["Tín hiệu hôm nay", String(s.today || 0)], ["Chờ bấm", String(s.waiting || 0), s.waiting ? "g" : ""], ["Win 30 ngày", win30(d)]],
-      more: [["Win 30 ngày (chi tiết)", win30(d, true)], ["Chiến lược", d.strategy || d.tag || "—"], ["Lệnh trong sổ tín hiệu", String((s.open || 0) + (s.pending || 0))], ["Nút vào lệnh", d.buttons === false ? "tắt" : "bật"], ["Cập nhật", when(d.updated)]], log: log};
+      rows: [["Tín hiệu hôm nay", String(g ? g.today : s.today || 0)], ["Chờ bấm", String(s.waiting || 0), s.waiting ? "g" : ""], ["Win 30 ngày", win30(g ? g.stats : d)]],
+      more: [["Win 30 ngày (chi tiết)", win30(g ? g.stats : d, true)], ["Tính từ", g && site && site.since ? when(site.since) + " (cài đặt admin)" : "30 ngày gần nhất (sổ của bot)"],
+        ["Chiến lược", d.strategy || d.tag || "—"], ["Lệnh trong sổ tín hiệu", String(g ? g.open : (s.open || 0) + (s.pending || 0))], ["Nút vào lệnh", d.buttons === false ? "tắt" : "bật"], ["Cập nhật", when(d.updated)]], log: log};
   }
 
   function allLog() {
@@ -407,19 +449,36 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     document.getElementById("towerNum").innerHTML = n + "/" + BOT_ROOMS.length + "<small>BOT ĐANG CHẠY</small>";
   }
 
-  // People walk between spots on their room's floor and the tower ring and now and then say the room's latest event.
-  // A room whose bot is not sending stays still and dim.
+  // Leo 27/11: staff. Each room has people at its desks typing; now and then one gets up for coffee, visits the tower or
+  // stretches, says the room's latest event or grumbles, then sits back down. A room whose bot is not sending keeps one
+  // person asleep at a desk. A new TP in a room: fireworks over it, everyone gets up for a beer, then back to work.
+  // A new SL: the room flashes red and they grumble. Seats / spots are pixels of the 1672 x 941 picture.
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var walkers = [], towerFloor = ROOMS[4].floor;
-  ["main", "main", "fvg", "fvg", "bt", "ema", "h4", "ha", "ha", "desk", "desk", "op", "tower", "tower", "op"].forEach(function (id, i) {
-    var r = ROOMS.filter(function (x) { return x.id === id; })[0];
-    var w = mk("walker", '<div class="shadow"></div><div class="legs"></div><div class="body"></div><div class="head"></div><div class="bub"></div>');
-    w.style.setProperty("--c", r.c); scene.appendChild(w);
-    var st = r.floor[i % r.floor.length];
-    walkers.push({el: w, bub: w.querySelector(".bub"), r: r, pos: st.slice(), target: st.slice(), wait: 0.5 + i * 0.45, speak: 0});
+  var SEATS = {
+    fvg: [[300, 216], [360, 216], [420, 216], [290, 244], [350, 244], [440, 244]], main: [[830, 172], [700, 228], [955, 226]],
+    bt: [[1250, 221], [1320, 228], [1375, 218]], ema: [[240, 401], [300, 401], [355, 401], [200, 448], [270, 448], [340, 448]],
+    tower: [[630, 428], [690, 445], [770, 462], [880, 462], [960, 445], [1020, 425]],
+    h4: [[1310, 401], [1380, 401], [1440, 401], [1280, 448], [1360, 448], [1470, 448]],
+    ha: [[150, 631], [230, 631], [310, 631], [130, 698], [200, 698], [280, 698]], desk: [[600, 672], [700, 672]], ai: [[1185, 700]],
+    op: [[1340, 631], [1420, 631], [1500, 631], [1380, 698], [1450, 698], [1530, 698]]
+  };
+  var COFFEE = [[545, 482], [1125, 482]];
+  COFFEE.forEach(function (c) { var k = mk("cafe", "☕"); k.style.left = pctX(c[0]); k.style.top = pctY(c[1]); scene.appendChild(k); });
+  var GRUMBLE = ["Lại hết hạn chờ…", "Giá chạy mất rồi 😩", "Ai uống hết cafe vậy?", "Sếp chưa bấm nút à?", "Nến này lừa tình quá",
+    "Chờ mãi chưa có tín hiệu", "Tin Mỹ sắp ra, căng ghê", "Thứ 6 rồi mà còn OT 😮‍💨", "Mắt mỏi quá…", "Biểu đồ đi ngang cả ngày"];
+  var staff = [];
+  ROOMS.forEach(function (r) {
+    (SEATS[r.id] || []).forEach(function (seat, i) {
+      var w = mk("walker sit", '<div class="shadow"></div><div class="legs"></div><div class="body"></div><div class="head"></div><div class="bub"></div>');
+      w.style.setProperty("--c", i % 3 === 1 ? "#e8edf3" : i % 3 === 2 ? "#3a5a86" : r.c); w.style.setProperty("--d", (Math.random() * 1.2).toFixed(2) + "s"); scene.appendChild(w);
+      staff.push({el: w, bub: w.querySelector(".bub"), r: r, i: i, seat: seat, pos: seat.slice(), target: null, mode: "sit",
+        timer: 4 + Math.random() * 18, speak: 0, after: null});
+    });
   });
   function place(p) { p.el.style.left = pctX(p.pos[0]); p.el.style.top = pctY(p.pos[1]); p.el.style.zIndex = Math.round(p.pos[1]); }
-  walkers.forEach(place);
+  staff.forEach(place);
+  function say(p, t, sec) { if (!t) return; p.bub.textContent = t.length > 34 ? t.slice(0, 33) + "…" : t; p.bub.classList.add("on"); p.speak = sec || 3.2; }
+  function pick(a) { return a[(Math.random() * a.length) | 0]; }
   function lines(r) {
     var d = room(r);
     if (r.key) {
@@ -431,28 +490,131 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     if (r.id === "tower") { var a = allLog().slice(0, 3).map(function (e) { return e[2].split(" ")[0] + ": " + e[3]; }); return a.length ? a : ["Tổng hợp các phòng"]; }
     if (r.id === "desk") return deskLog.length ? deskLog.slice(0, 2).map(function (e) { return e[1]; }) : ["Chờ lệnh bấm"];
     if (r.id === "bt") return ["Backtest chạy trên máy"];
+    if (r.id === "ai") return ["Kiểm tra máy chủ AI"];
     return [];
   }
-  function still(r) { return (r.key && !online(room(r))) || r.id === "ai"; }
+  // Offline room: only its first person stays, asleep; the others are away.
+  function asleep(p) { return !!(p.r.key && !online(room(p.r))); }
+  function away(p) { return asleep(p) && p.i > 0; }
+  function walkTo(p, pt, mode, after) { p.target = [pt[0] + (Math.random() - 0.5) * 30, pt[1] + (Math.random() - 0.5) * 14]; p.mode = mode; p.after = after; p.el.classList.remove("sit", "cheer"); }
+  function near(pt) { return Math.hypot(COFFEE[0][0] - pt[0], COFFEE[0][1] - pt[1]) < Math.hypot(COFFEE[1][0] - pt[0], COFFEE[1][1] - pt[1]) ? COFFEE[0] : COFFEE[1]; }
+  function sitDown(p) { p.mode = "sit"; p.target = null; p.pos = p.seat.slice(); place(p); p.el.classList.add("sit"); p.el.classList.remove("cheer"); p.timer = 8 + Math.random() * 22; }
+  function decide(p) {
+    if (asleep(p)) { p.timer = 6 + Math.random() * 10; if (p.i === 0 && Math.random() < 0.5) say(p, "💤", 4); return; }
+    var x = Math.random();
+    if (x < 0.22) walkTo(p, near(p.seat), "go", function () { say(p, pick(["☕ Cafe cái đã", "Pha ly cafe…", "Hết đường rồi à?"]), 3); p.mode = "wait"; p.timer = 3 + Math.random() * 3;
+      p.after = function () { walkTo(p, p.seat, "go", function () { say(p, "☕ Làm tiếp!", 2.5); sitDown(p); }); }; });
+    else if (x < 0.34 && p.r.id !== "tower" && p.r.id !== "ai") walkTo(p, pick(ROOMS[4].floor), "go", function () { say(p, pick(lines(p.r)), 3); p.mode = "wait"; p.timer = 2.5;
+      p.after = function () { walkTo(p, p.seat, "go", sitDown); }; });
+    else if (x < 0.46) walkTo(p, pick(p.r.floor), "go", function () { p.mode = "wait"; p.timer = 1.5 + Math.random() * 2; p.after = function () { walkTo(p, p.seat, "go", sitDown); }; });
+    else { if (Math.random() < 0.5) say(p, Math.random() < 0.3 ? pick(GRUMBLE) : pick(lines(p.r))); p.timer = 6 + Math.random() * 16; }
+  }
+  // TP: fireworks over the room + beer; SL: red flash + grumbling.
+  function roomCentre(r) { var f = r.floor; return [(f[0][0] + f[1][0]) / 2, Math.min(f[0][1], f[1][1]) - 70]; }
+  function fireworks(r) {
+    if (reduce) return;
+    var c = roomCentre(r), cols = ["#ffd34d", "#36d58f", "#5fd6ff", "#ff7ad9", "#fff4c2"];
+    for (var k = 0; k < 6; k++) (function (k) {
+      setTimeout(function () {
+        var bx = c[0] + (Math.random() - 0.5) * 200, by = c[1] + (Math.random() - 0.5) * 60, col = pick(cols);
+        for (var j = 0; j < 34; j++) {
+          var sp = mk("spark"), ang = j / 34 * Math.PI * 2, dist = 4 + Math.random() * 4;
+          sp.style.cssText = "left:" + pctX(bx) + ";top:" + pctY(by) + ";--x:" + (Math.cos(ang) * dist).toFixed(2) + "cqw;--y:" + (Math.sin(ang) * dist).toFixed(2) + "cqw;--k:" + (j % 2 ? col : pick(cols));
+          scene.appendChild(sp); setTimeout(function (e) { return function () { e.remove(); }; }(sp), 1700);
+        }
+      }, k * 450);
+    })(k);
+  }
+  function flash(r, cls) {
+    [signs[r.id], huds[r.id]].forEach(function (el) { if (!el) return; el.classList.remove("tp", "sl"); void el.offsetWidth; el.classList.add(cls); });
+    setTimeout(function () { [signs[r.id], huds[r.id]].forEach(function (el) { if (el) el.classList.remove(cls); }); }, 4200);
+  }
+  function celebrate(r, text) {
+    flash(r, "tp"); fireworks(r); ping(true); toast("🎉 " + r.name + ": " + text);
+    var mid = r.floor[2] || r.floor[0];
+    staff.filter(function (p) { return p.r === r && !away(p); }).forEach(function (p, i) {
+      walkTo(p, mid, "go", function () {
+        p.mode = "wait"; p.el.classList.add("cheer"); p.timer = 6 + Math.random() * 2;
+        say(p, pick(["🍺 TP rồi! Dô!", "🍻 Một hai ba dô!", "🎉 Cán TP đẹp!", "🍺 Sếp bao bia nha!"]), 4);
+        p.after = function () { walkTo(p, p.seat, "go", function () { say(p, "Ok làm việc tiếp!", 2.5); sitDown(p); }); };
+      });
+    });
+  }
+  function grumble(r, text) {
+    flash(r, "sl"); ping(false); toast("😤 " + r.name + ": " + text);
+    staff.filter(function (p) { return p.r === r && !away(p); }).forEach(function (p, i) {
+      setTimeout(function () { say(p, pick(["😤 Lại dính SL…", "Haizz, SL rồi", "Thị trường hành quá", "Thôi gỡ lệnh sau"]), 3.5); }, i * 500);
+    });
+  }
   var last = performance.now();
   function frame(now) {
     var dt = Math.min(0.05, (now - last) / 1000); last = now;
-    walkers.forEach(function (p) {
+    staff.forEach(function (p) {
       if (p.speak > 0 && (p.speak -= dt) <= 0) p.bub.classList.remove("on");
-      var dx = p.target[0] - p.pos[0], dy = p.target[1] - p.pos[1], d = Math.hypot(dx, dy);
-      if (d > 1) { var st = Math.min(d, 46 * dt); p.pos[0] += dx / d * st; p.pos[1] += dy / d * st; place(p); }
-      else if ((p.wait -= dt) <= 0) {
-        p.wait = 1.5 + Math.random() * 3.5;
-        if (still(p.r)) return;
-        var pool = p.r.id !== "tower" && Math.random() < 0.28 ? towerFloor : p.r.floor, base = pool[(Math.random() * pool.length) | 0];
-        p.target = [base[0] + (Math.random() - 0.5) * 50, base[1] + (Math.random() - 0.5) * 22];
-        var l = lines(p.r);
-        if (l.length && Math.random() < 0.45) { var t = l[(Math.random() * l.length) | 0]; p.bub.textContent = t.length > 34 ? t.slice(0, 33) + "…" : t; p.bub.classList.add("on"); p.speak = 3.2; }
+      if (p.target) {
+        var dx = p.target[0] - p.pos[0], dy = p.target[1] - p.pos[1], d = Math.hypot(dx, dy);
+        if (d > 1) { var st = Math.min(d, 46 * dt); p.pos[0] += dx / d * st; p.pos[1] += dy / d * st; place(p); return; }
+        p.target = null; var f = p.after; p.after = null; if (f) f(p); return;
       }
+      if ((p.timer -= dt) > 0) return;
+      if (p.mode === "wait") { var g = p.after; p.after = null; if (g) g(p); else walkTo(p, p.seat, "go", sitDown); return; }
+      decide(p);
     });
     requestAnimationFrame(frame);
   }
-  function dimWalkers() { walkers.forEach(function (p) { p.el.classList.toggle("off", still(p.r)); }); }
+  function dimWalkers() {
+    staff.forEach(function (p) {
+      p.el.classList.toggle("off", asleep(p));
+      p.el.hidden = away(p);
+      if (away(p) && p.mode !== "sit") sitDown(p);
+    });
+  }
+
+  // New TP / SL since the page opened: the main room from its signal page, the signal rooms from their trade lists.
+  var seenClose = null;
+  function closes() {
+    var out = [];
+    siteTrades().forEach(function (t) { if (t.closedAt && /^(TP|SL)$/.test(t.status)) out.push({r: ROOMS[1], k: "main|" + t.signalAt + "|" + t.closedAt, st: t.status, side: t.side, metal: t.metal}); });
+    BOT_ROOMS.forEach(function (r) {
+      if (r.id === "main") return; var d = room(r);
+      if (d && d.trades) { d.trades.forEach(function (t) { if (t.c && /^(TP|SL)$/.test(t.s)) out.push({r: r, k: r.id + "|" + t.a + "|" + t.c, st: t.s, side: t.side === "LONG" ? "MUA" : "BÁN", metal: t.metal}); }); return; }
+      // v1.0.14 sends no trade list: its event lines ("Chạm TP BÁN VÀNG" / "Dính SL ...") tell the same.
+      ((d && d.log) || []).forEach(function (e) {
+        var m = /^(Chạm TP|Dính SL) (MUA|BÁN) (\S+)/.exec(e.text || ""); if (!m) return;
+        out.push({r: r, k: r.id + "|log|" + e.at + "|" + e.text, st: m[1] === "Chạm TP" ? "TP" : "SL", side: m[2], metal: ({"VÀNG": "GOLD", "BẠC": "SILVER", "DẦU": "OIL"})[m[3]] || m[3]});
+      });
+    });
+    return out;
+  }
+  function checkCloses() {
+    var list = closes();
+    if (!seenClose) { if (officeOk == null) return; seenClose = {}; list.forEach(function (x) { seenClose[x.k] = 1; }); return; }
+    list.forEach(function (x) {
+      if (seenClose[x.k]) return; seenClose[x.k] = 1;
+      var what = (x.st === "TP" ? "chạm TP " : "dính SL ") + x.side + " " + (METAL[x.metal] || x.metal || "");
+      if (x.st === "TP") celebrate(x.r, what); else grumble(x.r, what);
+    });
+  }
+  // Sound: a short "ting" (TP) / low beep (SL), off until turned on (browsers need a click first anyway).
+  var soundOn = ls("cw_office_sound") === "1", actx = null;
+  function ping(up) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+      o.type = "sine"; o.frequency.setValueAtTime(up ? 1320 : 220, t); if (up) o.frequency.setValueAtTime(1760, t + 0.12);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.55);
+    } catch (e) {}
+  }
+  function drawSound() { var b = document.getElementById("snd"); b.textContent = soundOn ? "🔔 Âm thanh bật" : "🔕 Âm thanh tắt"; b.className = "pill" + (soundOn ? " ok" : ""); }
+  document.getElementById("snd").onclick = function () { soundOn = !soundOn; ls("cw_office_sound", soundOn ? "1" : null); drawSound(); if (soundOn) ping(true); };
+  drawSound();
+  // ?thu=1 shows the effects once (TP in the FVG room, SL in the 3EMA room) to see what they look like.
+  if (qs.get("thu") === "1") {
+    setTimeout(function () { celebrate(ROOMS[0], "THỬ hiệu ứng TP (không phải lệnh thật)"); }, 3000);
+    setTimeout(function () { grumble(ROOMS[3], "THỬ hiệu ứng SL (không phải lệnh thật)"); }, 14000);
+  }
 
   // ---- KPIs, ticker, menu, pills ----
   function drawTop() {
@@ -548,7 +710,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   function drawDetail() {
     var r = ROOMS.filter(function (x) { return x.id === selected; })[0], v = view(r);
     Object.keys(signs).forEach(function (k) { signs[k].classList.toggle("sel", k === selected); });
-    var st = {run: ["run", "Đang chạy"], soon: ["soon", r.id === "ai" ? "Sắp có" : "Dừng vào lệnh"], idle: ["idle", "Chạy trên máy"], off: ["off", room(r) ? "Mất kết nối" : "Chưa nối"]}[v.state];
+    var st = {run: ["run", "Đang chạy"], soon: ["soon", "Dừng vào lệnh"], idle: ["idle", r.id === "ai" ? "Trên Telegram" : "Chạy trên máy"], off: ["off", room(r) ? "Mất kết nối" : "Chưa nối"]}[v.state];
     var rows = v.rows.concat(v.more);
     detail.innerHTML = "<h2>" + esc(r.name) + '<span class="state ' + st[0] + '">' + esc(st[1]) + "</span></h2>"
       + '<p class="sub">' + esc(r.tag) + ". Bấm biển tên phòng khác trên ảnh để xem.</p>"
@@ -559,7 +721,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   var toastEl = document.getElementById("toast"), tt;
   function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; clearTimeout(tt); tt = setTimeout(function () { toastEl.hidden = true; }, 3500); }
   var drawTimer = null;
-  function draw() { clearTimeout(drawTimer); drawTimer = setTimeout(function () { drawScene(); drawTop(); drawSigs(); drawDetail(); dimWalkers(); }, 60); }
+  function draw() { clearTimeout(drawTimer); drawTimer = setTimeout(function () { drawScene(); drawTop(); drawSigs(); drawDetail(); dimWalkers(); checkCloses(); }, 60); }
 
   // ---- data: two live streams (rooms, main bot's page snapshot); polling when streams do not work ----
   function applyAt(obj, path, data, patch) {
