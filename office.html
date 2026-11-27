@@ -172,6 +172,17 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
 .state.idle { background: color-mix(in srgb, var(--glow) 16%, transparent); color: var(--glow); }
 .state.soon { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
 .state.off { background: color-mix(in srgb, var(--sell) 16%, transparent); color: var(--sell); }
+/* Leo 27/11: the signal page (index.html) in a popup: trades, totals, history. */
+.pop { position: fixed; inset: 0; z-index: 5000; background: rgba(2, 6, 12, .72); display: grid; place-items: center; padding: 3vh 3vw; }
+.pop[hidden] { display: none; }
+.popin { width: min(1180px, 100%); height: 100%; display: flex; flex-direction: column; background: var(--ink); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.poph { display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 16px; border-bottom: 1px solid var(--line); background: var(--deck); }
+.poph h2 { font-family: var(--display); font-size: 15px; margin: 0 auto 0 0; letter-spacing: .03em; }
+.poph a, .poph button { all: unset; cursor: pointer; font-size: 12px; color: var(--muted); padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); }
+.poph a:hover, .poph button:hover { color: var(--text); border-color: var(--glow); }
+.popin iframe { flex: 1; width: 100%; border: 0; background: transparent; }
+.kpi.go, .ot { cursor: pointer; } .kpi.go:hover, .ot:hover { border-color: var(--glow); }
+@media (max-width: 900px) { .pop { padding: 0; } .popin { border-radius: 0; } }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--deck-2); border: 1px solid var(--gold); color: var(--text); padding: 10px 16px; border-radius: 10px; font-size: 13px; max-width: calc(100% - 32px); z-index: 20; white-space: pre-line; }
 #login { max-width: 360px; margin: 12vh auto 0; background: var(--deck); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
 #login h2 { font-family: var(--display); font-size: 18px; color: var(--gold); margin: 0 0 14px; letter-spacing: .04em; }
@@ -213,7 +224,8 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     <div class="groups">
       <div><h4>Tổng quan</h4><nav>
         <a class="item on" href="office.html">Văn phòng bot</a>
-        <a class="item" href="index.html">Lệnh &amp; lãi / lỗ <span class="count" id="mOpen"></span></a>
+        <a class="item" href="index.html" data-pop="open">Lệnh &amp; lãi / lỗ <span class="count" id="mOpen"></span></a>
+        <a class="item" href="index.html" data-pop="hist">Lịch sử lệnh</a>
         <a class="item" href="chart.html">Biểu đồ</a>
       </nav></div>
       <div><h4>Tín hiệu</h4><nav>
@@ -236,7 +248,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
       <div id="otTop" aria-label="Lệnh đang chạy" aria-live="polite"></div>
       <span class="price" id="gpx" hidden><span class="lbl">VÀNG</span><b id="gpxV">–</b><span id="gpxD"></span><small id="gpxAt"></small></span>
       <span class="pill" id="pMain"><span class="dot"></span>Bot chính</span>
-      <span class="pill" id="pLink"><span class="dot"></span>Đang nối…</span>
+      <button class="pill" id="pLink" type="button" data-pop="hist" style="cursor:pointer;font:inherit;font-size:inherit"><span class="dot"></span>Lịch sử</button>
       <button class="pill" id="snd" type="button" style="cursor:pointer;font:inherit;font-size:inherit"></button>
       <span class="pill" id="clock">--:-- giờ VN</span>
     </div>
@@ -260,6 +272,12 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   </main>
 </div>
 <div class="toast" id="toast" hidden></div>
+<div class="pop" id="pop" hidden role="dialog" aria-modal="true" aria-labelledby="pop-h">
+  <div class="popin">
+    <div class="poph"><h2 id="pop-h">Lệnh &amp; lãi / lỗ</h2><a href="index.html" target="_blank" rel="noopener">Mở trang riêng ↗</a><button type="button" id="popX" aria-label="Đóng">✖ Đóng</button></div>
+    <iframe id="popF" title="Lệnh và lịch sử"></iframe>
+  </div>
+</div>
 
 <script>
 (function () {
@@ -662,7 +680,8 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     var td = result(sn.todayUsd, sn.todayPct, sn.showUsd), wk = result(sn.weekUsd, sn.weekPct, sn.showUsd);
     var k = [["Bot đang chạy", n + " / " + BOT_ROOMS.length, ""], ["Tín hiệu chờ bấm", String(w), "g"], ["Lệnh đang mở (bot chính)", siteOk ? String(sn.open) : "—", ""],
       ["Lãi / lỗ hôm nay", siteOk ? td[0] : "—", siteOk ? td[1] : ""], ["Lãi / lỗ 7 ngày", siteOk ? wk[0] : "—", siteOk ? wk[1] : ""]];
-    document.getElementById("kpis").innerHTML = k.map(function (x) { return '<div class="kpi"><span>' + esc(x[0]) + '</span><b class="' + x[2] + '">' + esc(x[1]) + "</b></div>"; }).join("");
+    var go = [null, null, "open", "hist", "hist"];
+    document.getElementById("kpis").innerHTML = k.map(function (x, i) { return '<div class="kpi' + (go[i] ? ' go" data-pop="' + go[i] + '" title="Bấm để xem chi tiết' : "") + '"><span>' + esc(x[0]) + '</span><b class="' + x[2] + '">' + esc(x[1]) + "</b></div>"; }).join("");
     document.getElementById("mWait").textContent = String(w);
     document.getElementById("mOpen").textContent = siteOk ? String(sn.open) : "";
     var ev = allLog().slice(0, 14), run = document.getElementById("run");
@@ -674,7 +693,8 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     pm.innerHTML = '<span class="dot"></span>' + (m ? (online(m) ? "Bot chính · " + (m.paused ? "dừng vào lệnh" : m.live ? (m.testnet ? "LIVE DEMO" : "LIVE THẬT") : "giấy") : "Bot chính mất kết nối") : "Bot chính chưa nối");
     var pl = document.getElementById("pLink");
     pl.className = "pill " + (officeOk ? "ok" : officeOk === false ? "bad" : "");
-    pl.innerHTML = '<span class="dot"></span>' + (officeOk ? "Firebase trực tiếp" : officeOk === false ? "Mất kết nối Firebase" : "Đang nối…");
+    // Leo 27/11: "Firebase trực tiếp" replaced by a history button; its dot still turns red when Firebase is lost.
+    pl.innerHTML = '<span class="dot"></span>📜 Lịch sử'; pl.title = officeOk ? "Xem lịch sử lệnh" : officeOk === false ? "Mất kết nối Firebase · bấm để xem lịch sử lệnh" : "Đang nối Firebase…";
   }
 
   // Leo 27/11: live gold price like the signal page (the main bot puts it in cyberwhale/price about every 3 s).
@@ -709,7 +729,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
           + (pct != null ? "<small>" + (pct >= 0 ? "+" : "") + pct.toFixed(1) + "% PnL</small>" : "") + "</span>";
       }
       var at = t.status === "CHO" || !t.fillAt ? "đặt " + when(t.signalAt) : "mở " + when(t.fillAt);
-      return '<div class="ot"><div class="l1"><span class="nm ' + esc(t.metal) + '">' + esc(t.name || METAL[t.metal] || t.metal) + "</span>"
+      return '<div class="ot" data-pop="open" title="Bấm để xem lệnh và lịch sử"><div class="l1"><span class="nm ' + esc(t.metal) + '">' + esc(t.name || METAL[t.metal] || t.metal) + "</span>"
         + '<span class="bd ' + (buy ? "buy" : "sell") + '">' + (buy ? "▲ MUA" : "▼ BÁN") + "</span>"
         + '<span class="bd ' + esc(t.status) + '">' + OT_ST[t.status] + "</span>"
         + (t.status === "CHO" && t.hold ? '<span class="bd HOLD">⏸ TẠM HỦY</span>' : "")
@@ -841,6 +861,24 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     if (!reduce) requestAnimationFrame(frame);
     setInterval(draw, 30000); // waits count down, rooms go stale
   }
+
+  // ---- Leo 27/11: signal page in a popup (same login: the page reads the same saved sign-in) ----
+  var pop = document.getElementById("pop"), popF = document.getElementById("popF"), popBack = null;
+  function openPop(t) {
+    popBack = document.activeElement;
+    if (!popF.src) popF.src = "index.html?nhung=1" + (t === "hist" ? "&tab=hist" : "");
+    else try { popF.contentWindow.CW_TAB(t); } catch (_) {}
+    pop.hidden = false; document.getElementById("popX").focus();
+  }
+  function closePop() { pop.hidden = true; if (popBack && popBack.focus) popBack.focus(); }
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest && e.target.closest("[data-pop]");
+    if (!el || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); openPop(el.dataset.pop);
+  });
+  document.getElementById("popX").onclick = closePop;
+  pop.addEventListener("click", function (e) { if (e.target === pop) closePop(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !pop.hidden) closePop(); });
 
   var clock = document.getElementById("clock");
   function tickClock() { clock.textContent = new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 16) + " giờ VN"; }

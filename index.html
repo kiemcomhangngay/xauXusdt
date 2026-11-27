@@ -230,6 +230,8 @@ header .tick{margin-left:auto}
 @media (max-width:520px){.row{grid-template-columns:44px minmax(0,1fr) auto;padding:10px 12px}.row .lvl{display:none}}
 .empty{color:var(--muted);text-align:center;padding:26px;border:1px dashed var(--line);border-radius:14px}
 footer{color:#5b6f8a;font-size:12px;margin-top:26px;text-align:center}
+/* Leo 27/11: ?nhung=1 = shown inside the bot office popup: no header / footer / pop-ups / sound (the office has its own). */
+.embed,.embed body{background:var(--bg)}.embed header,.embed footer,.embed #toasts,.embed #np{display:none!important}.embed .wrap{padding:6px 14px 24px;max-width:none}
 .gold{color:var(--gold)}.silver{color:var(--silver)}.oil{color:var(--oil)}
 #login{max-width:360px;margin:12vh auto 0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
 #login h2{font-size:17px;color:var(--gold);margin-bottom:14px}
@@ -331,6 +333,7 @@ footer{color:#5b6f8a;font-size:12px;margin-top:26px;text-align:center}
 (function () {
   "use strict";
   var qs = new URLSearchParams(location.search);
+  var EMBED = qs.get("nhung") === "1"; if (EMBED) document.documentElement.classList.add("embed");
   var DB = (qs.get("db") || window.CW_DB_URL || "").trim().replace(/\/+$/, "");
   var NODE = "cyberwhale";
   // Leo 14/11: the page needs Leo's Firebase login (same as admin / chart; Rules: cyberwhale readable by his login only).
@@ -957,6 +960,7 @@ footer{color:#5b6f8a;font-size:12px;margin-top:26px;text-align:center}
     setTimeout(function () { d.classList.add("out"); setTimeout(function () { d.remove(); }, 320); }, 8000);
   }
   function notify() {
+    if (EMBED) return;
     var ev = events(), ids = {};
     ev.forEach(function (e) { ids[e.id] = 1; });
     if (seenIds) {
@@ -1042,6 +1046,9 @@ footer{color:#5b6f8a;font-size:12px;margin-top:26px;text-align:center}
 
   document.querySelectorAll(".tab").forEach(function (b) { b.onclick = function () {
     document.querySelectorAll(".tab").forEach(function (x) { x.classList.remove("on"); }); b.classList.add("on"); tab = b.dataset.tab; render(); }; });
+  // Leo 27/11: the office popup picks the tab (?tab=hist, or CW_TAB("open"/"hist") when it opens again).
+  window.CW_TAB = function (t) { var b = document.querySelector('.tab[data-tab="' + (t === "hist" ? "hist" : "open") + '"]'); if (b) b.onclick(); };
+  if (qs.get("tab") === "hist") window.CW_TAB("hist");
   (function () {
     var P = document.getElementById("hfPeriod"), F = document.getElementById("hfFrom"), T = document.getElementById("hfTo"),
         S = document.getElementById("hfSide"), R = document.getElementById("hfRes"), N = document.getElementById("hfPer"), C = document.getElementById("hfCustom");
