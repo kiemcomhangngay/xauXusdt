@@ -138,6 +138,13 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
 .ot .lvs { grid-column: 1; grid-row: 2; font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .ot .lvs b { color: var(--text); font-weight: 600; margin: 0 7px 0 3px; } .ot .lvs b.tp { color: var(--buy); } .ot .lvs b.sl { color: var(--sell); margin-right: 0; }
 .ot .pnl { font-family: var(--mono); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; padding: 3px 9px; border-radius: 7px; text-align: right; line-height: 1.1; }
+.ot .bar { grid-column: 1 / -1; grid-row: 3; display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; color: var(--muted); padding: 1px 0 2px; }
+.ot .bar .tr { position: relative; flex: 1; height: 6px; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--sell) 22%, transparent) 50%, color-mix(in srgb, var(--buy) 22%, transparent) 50%); }
+.ot .bar .tr::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 1px; opacity: .8; }
+.ot .bar .f { position: absolute; top: 0; bottom: 0; border-radius: 99px; transition: width .6s, left .6s; }
+.ot .bar .f.up { left: 50%; background: var(--buy); box-shadow: 0 0 6px var(--buy); } .ot .bar .f.dn { right: 50%; background: var(--sell); box-shadow: 0 0 6px var(--sell); }
+.ot .bar b { font-weight: 700; min-width: 64px; text-align: right; } .ot .bar b.up { color: var(--buy); } .ot .bar b.dn { color: var(--sell); }
+.ot .bar .s { color: var(--sell); } .ot .bar .t { color: var(--buy); }
 .ot .pnl small { display: block; font-size: 10px; font-weight: 600; }
 .ot .pnl.up { color: var(--buy); background: color-mix(in srgb, var(--buy) 10%, transparent); } .ot .pnl.dn { color: var(--sell); background: color-mix(in srgb, var(--sell) 10%, transparent); }
 .lower { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
@@ -728,13 +735,21 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
           + (pct != null ? "<small>" + (pct >= 0 ? "+" : "") + pct.toFixed(1) + "% PnL</small>" : "") + "</span>";
       }
       var at = t.status === "CHO" || !t.fillAt ? "đặt " + when(t.signalAt) : "mở " + when(t.fillAt);
+      // Leo 27/11: bar SL ◂ entry ▸ TP. Each half is its own scale: % of the way from entry to TP (green) or to SL (red).
+      var bar = "";
+      if (t.status === "CHAY" && p && t.entry && t.tp && t.sl) {
+        var toTp = (buy ? p - t.entry : t.entry - p) / Math.abs(t.tp - t.entry), toSl = (buy ? t.entry - p : p - t.entry) / Math.abs(t.entry - t.sl);
+        var up = toTp >= 0, k = Math.max(0, Math.min(1, up ? toTp : toSl)), pc = Math.round(k * 100);
+        bar = '<div class="bar" title="Giá đi được bao nhiêu % đường tới TP (xanh) hoặc tới SL (đỏ)"><span class="s">SL</span><span class="tr"><i class="f ' + (up ? "up" : "dn") + '" style="width:' + (k * 50) + '%"></i></span><span class="t">TP</span>'
+          + '<b class="' + (up ? "up" : "dn") + '">' + pc + "% tới " + (up ? "TP" : "SL") + "</b></div>";
+      }
       return '<div class="ot" data-pop="open" title="Bấm để xem lệnh và lịch sử"><div class="l1"><span class="nm ' + esc(t.metal) + '">' + esc(t.name || METAL[t.metal] || t.metal) + "</span>"
         + '<span class="bd ' + (buy ? "buy" : "sell") + '">' + (buy ? "▲ MUA" : "▼ BÁN") + "</span>"
         + '<span class="bd ' + esc(t.status) + '">' + OT_ST[t.status] + "</span>"
         + (t.status === "CHO" && t.hold ? '<span class="bd HOLD">⏸ TẠM HỦY</span>' : "")
         + (tag ? (t.manual ? '<span class="bd MAN">✍️ THỦ CÔNG</span>' : '<span class="bd BOT">🤖 BOT</span>') : "")
         + '<span class="at">' + esc(at) + "</span></div>"
-        + '<span class="lvs">Vào<b>' + px(t.entry) + '</b>TP<b class="tp">' + px(t.tp) + '</b>SL<b class="sl">' + px(t.sl) + "</b></span>" + res + "</div>";
+        + '<span class="lvs">Vào<b>' + px(t.entry) + '</b>TP<b class="tp">' + px(t.tp) + '</b>SL<b class="sl">' + px(t.sl) + "</b></span>" + res + bar + "</div>";
     }).join("");
     if (html !== otLast) { box.innerHTML = html; otLast = html; }
   }
