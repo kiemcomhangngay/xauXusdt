@@ -54,6 +54,12 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
 .pill.bad { color: var(--sell); border-color: color-mix(in srgb, var(--sell) 45%, transparent); }
 .pill.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
 .pill .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 8px currentColor; }
+.price { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 12px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); background: color-mix(in srgb, var(--gold) 9%, var(--deck)); white-space: nowrap; }
+.price .lbl { font-size: 11px; letter-spacing: .1em; color: var(--gold); font-weight: 600; }
+.price b { font-family: var(--mono); font-size: 17px; font-variant-numeric: tabular-nums; color: var(--text); transition: color .3s; }
+.price b.up { color: var(--buy); } .price b.dn { color: var(--sell); }
+.price #gpxD { font-family: var(--mono); font-size: 12px; }
+.price small { font-size: 11px; color: var(--muted); font-family: var(--mono); }
 .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .kpi { background: linear-gradient(180deg, var(--deck-2), var(--deck)); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; min-width: 0; }
 .kpi span { display: block; font-size: 10.5px; color: var(--muted); letter-spacing: .04em; }
@@ -207,6 +213,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   <main>
     <div class="topbar">
       <h1>CONTROL TOWER · Văn phòng bot</h1>
+      <span class="price" id="gpx" hidden><span class="lbl">VÀNG</span><b id="gpxV">–</b><span id="gpxD"></span><small id="gpxAt"></small></span>
       <span class="pill" id="pMain"><span class="dot"></span>Bot chính</span>
       <span class="pill" id="pLink"><span class="dot"></span>Đang nối…</span>
       <button class="pill" id="snd" type="button" style="cursor:pointer;font:inherit;font-size:inherit"></button>
@@ -649,6 +656,23 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     pl.innerHTML = '<span class="dot"></span>' + (officeOk ? "Firebase trực tiếp" : officeOk === false ? "Mất kết nối Firebase" : "Đang nối…");
   }
 
+  // Leo 27/11: live gold price like the signal page (the main bot puts it in cyberwhale/price about every 3 s).
+  var gPrev = null, gOpen = null, gFlash = null;
+  function drawPrice() {
+    var pr = site && site.price, box = document.getElementById("gpx");
+    if (!pr || !pr.GOLD) { box.hidden = true; return; }
+    box.hidden = false;
+    var p = pr.GOLD, el = document.getElementById("gpxV");
+    if (gOpen == null) gOpen = p;
+    if (gPrev != null && p !== gPrev) { el.className = p > gPrev ? "up" : "dn"; clearTimeout(gFlash); gFlash = setTimeout(function () { el.className = ""; }, 900); }
+    gPrev = p; el.textContent = Number(p).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    var d = p - gOpen, ch = document.getElementById("gpxD");
+    ch.className = d > 0 ? "up" : d < 0 ? "dn" : ""; ch.textContent = (d >= 0 ? "▲ +" : "▼ ") + d.toFixed(2); ch.title = "so với lúc mở trang";
+    var age = pr.at ? (Date.now() - pr.at) / 1000 : 0;
+    document.getElementById("gpxAt").textContent = age > 90 ? "giá cũ · " + when(pr.at) : "";
+  }
+  setInterval(drawPrice, 5000);
+
   // ---- waiting signals + buttons ----
   var sigs = document.getElementById("sigs");
   function sideOf(s) { return s.side === "LONG" ? ["MUA", "buy"] : ["BÁN", "sell"]; }
@@ -766,7 +790,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   function start() {
     if (!/^https:\/\//.test(DB)) { officeOk = false; draw(); return; }
     live("private/office", function (d, path, patch, whole) { office = whole ? d || {} : applyAt(office, path, d, patch) || {}; }, function (ok) { officeOk = ok; });
-    live("cyberwhale", function (d, path, patch, whole) { site = whole ? d : applyAt(site, path, d, patch); }, function (ok) { siteOk = ok && !!site; });
+    live("cyberwhale", function (d, path, patch, whole) { site = whole ? d : applyAt(site, path, d, patch); drawPrice(); }, function (ok) { siteOk = ok && !!site; });
     if (!reduce) requestAnimationFrame(frame);
     setInterval(draw, 30000); // waits count down, rooms go stale
   }
