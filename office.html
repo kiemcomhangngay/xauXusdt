@@ -248,7 +248,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
       <div id="otTop" aria-label="Lệnh đang chạy" aria-live="polite"></div>
       <span class="price" id="gpx" hidden><span class="lbl">VÀNG</span><b id="gpxV">–</b><span id="gpxD"></span><small id="gpxAt"></small></span>
       <span class="pill" id="pMain"><span class="dot"></span>Bot chính</span>
-      <span class="pill bad" id="pLink" hidden><span class="dot"></span>Mất kết nối Firebase</span>
+      <span class="pill" id="pLink"><span class="dot"></span>Đang nối…</span>
       <button class="pill" id="snd" type="button" style="cursor:pointer;font:inherit;font-size:inherit"></button>
       <span class="pill" id="clock">--:-- giờ VN</span>
     </div>
@@ -693,8 +693,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     pm.innerHTML = '<span class="dot"></span>' + (m ? (online(m) ? "Bot chính · " + (m.paused ? "dừng vào lệnh" : m.live ? (m.testnet ? "LIVE DEMO" : "LIVE THẬT") : "giấy") : "Bot chính mất kết nối") : "Bot chính chưa nối");
     var pl = document.getElementById("pLink");
     pl.className = "pill " + (officeOk ? "ok" : officeOk === false ? "bad" : "");
-    // Leo 27/11: "Firebase trực tiếp" taken off the top bar; it shows only when the connection is lost. History is in the menu.
-    pl.hidden = officeOk !== false;
+    pl.innerHTML = '<span class="dot"></span>' + (officeOk ? "Firebase trực tiếp" : officeOk === false ? "Mất kết nối Firebase" : "Đang nối…");
   }
 
   // Leo 27/11: live gold price like the signal page (the main bot puts it in cyberwhale/price about every 3 s).
