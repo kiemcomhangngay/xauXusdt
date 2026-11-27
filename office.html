@@ -143,7 +143,8 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
 .ot .bar .tr::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 1px; opacity: .8; }
 .ot .bar .f { position: absolute; top: 0; bottom: 0; border-radius: 99px; transition: width .6s, left .6s; }
 .ot .bar .f.up { left: 50%; background: var(--buy); box-shadow: 0 0 6px var(--buy); } .ot .bar .f.dn { right: 50%; background: var(--sell); box-shadow: 0 0 6px var(--sell); }
-.ot .bar b { font-weight: 700; min-width: 64px; text-align: right; } .ot .bar b.up { color: var(--buy); } .ot .bar b.dn { color: var(--sell); }
+.ot .bar b { font-weight: 700; }
+.ot .bar .s, .ot .bar .t { min-width: 52px; } .ot .bar .t { text-align: right; }
 .ot .bar .s { color: var(--sell); } .ot .bar .t { color: var(--buy); }
 .ot .pnl small { display: block; font-size: 10px; font-weight: 600; }
 .ot .pnl.up { color: var(--buy); background: color-mix(in srgb, var(--buy) 10%, transparent); } .ot .pnl.dn { color: var(--sell); background: color-mix(in srgb, var(--sell) 10%, transparent); }
@@ -740,8 +741,9 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
       if (t.status === "CHAY" && p && t.entry && t.tp && t.sl) {
         var toTp = (buy ? p - t.entry : t.entry - p) / Math.abs(t.tp - t.entry), toSl = (buy ? t.entry - p : p - t.entry) / Math.abs(t.entry - t.sl);
         var up = toTp >= 0, k = Math.max(0, Math.min(1, up ? toTp : toSl)), pc = Math.round(k * 100);
-        bar = '<div class="bar" title="Giá đi được bao nhiêu % đường tới TP (xanh) hoặc tới SL (đỏ)"><span class="s">SL</span><span class="tr"><i class="f ' + (up ? "up" : "dn") + '" style="width:' + (k * 50) + '%"></i></span><span class="t">TP</span>'
-          + '<b class="' + (up ? "up" : "dn") + '">' + pc + "% tới " + (up ? "TP" : "SL") + "</b></div>";
+        // Leo 27/11: the % sits on its own side (SL % on the left, TP % on the right).
+        bar = '<div class="bar" title="Giá đi được bao nhiêu % đường tới TP (xanh) hoặc tới SL (đỏ)"><span class="s">SL' + (up ? "" : " <b>" + pc + "%</b>") + '</span>'
+          + '<span class="tr"><i class="f ' + (up ? "up" : "dn") + '" style="width:' + (k * 50) + '%"></i></span><span class="t">' + (up ? "<b>" + pc + "%</b> " : "") + "TP</span></div>";
       }
       return '<div class="ot" data-pop="open" title="Bấm để xem lệnh và lịch sử"><div class="l1"><span class="nm ' + esc(t.metal) + '">' + esc(t.name || METAL[t.metal] || t.metal) + "</span>"
         + '<span class="bd ' + (buy ? "buy" : "sell") + '">' + (buy ? "▲ MUA" : "▼ BÁN") + "</span>"
