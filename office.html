@@ -48,6 +48,11 @@ aside.menu { background: var(--deck); border-right: 1px solid var(--line); paddi
 #out:hover { color: var(--text); }
 main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 10px; }
 .topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+/* Leo 06/12: the top bar (title, open trades, price, status) stays at the top while scrolling (computer screens). */
+@media (min-width: 901px) {
+  .topbar { position: sticky; top: 0; z-index: 4000; margin: -12px -16px 0; padding: 10px 16px 8px; background: color-mix(in srgb, var(--ink) 92%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid transparent; transition: border-color .2s, box-shadow .2s; }
+  .topbar.stuck { border-bottom-color: var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+}
 .topbar h1 { font-family: var(--display); font-size: 18px; margin: 0; letter-spacing: .02em; text-wrap: balance; }
 .pill { font-size: 11px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--deck); color: var(--muted); white-space: nowrap; }
 .pill.ok { color: var(--buy); border-color: color-mix(in srgb, var(--buy) 40%, transparent); }
@@ -895,6 +900,10 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   document.getElementById("popX").onclick = closePop;
   pop.addEventListener("click", function (e) { if (e.target === pop) closePop(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !pop.hidden) closePop(); });
+
+  var topbar = document.querySelector(".topbar");
+  function stuck() { topbar.classList.toggle("stuck", window.scrollY > 4); }
+  window.addEventListener("scroll", stuck, {passive: true}); stuck();
 
   var clock = document.getElementById("clock");
   function tickClock() { clock.textContent = new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 16) + " giờ VN"; }
