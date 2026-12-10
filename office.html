@@ -772,7 +772,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   var gPrev = null, gOpen = null, gFlash = null;
   function drawPrice() {
     var pr = site && site.price, box = document.getElementById("gpx");
-    if (!pr || !pr.GOLD) { box.hidden = true; return; }
+    if (!pr || !pr.GOLD) { box.hidden = true; document.title = TAB_TITLE; return; }
     box.hidden = false;
     var p = pr.GOLD, el = document.getElementById("gpxV");
     if (gOpen == null) gOpen = p;
@@ -782,7 +782,10 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     ch.className = d > 0 ? "up" : d < 0 ? "dn" : ""; ch.textContent = (d >= 0 ? "▲ +" : "▼ ") + d.toFixed(2); ch.title = "so với lúc mở trang";
     var age = pr.at ? (Date.now() - pr.at) / 1000 : 0;
     document.getElementById("gpxAt").textContent = age > 90 ? "giá cũ · " + when(pr.at) : "";
+    // Leo 10/12: giá vàng live trên tab trình duyệt.
+    document.title = "🟡 " + el.textContent + " " + (d > 0 ? "▲" : d < 0 ? "▼" : "") + " · " + TAB_TITLE;
   }
+  var TAB_TITLE = document.title;
   setInterval(function () { drawPrice(); drawTrades(); }, 5000);
 
   // Leo 27/11: open trade cards from the signal page (same data, same look as index.html's "Đang mở" tab).
