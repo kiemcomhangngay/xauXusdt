@@ -95,6 +95,8 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
 .sign:hover, .sign:focus-visible { background: rgba(255,255,255,.06); outline: none; }
 .sign.sel { background: color-mix(in srgb, var(--c, var(--gold)) 16%, transparent); }
 .sign.off { filter: saturate(.25) brightness(.75); }
+.sign[hidden], .hud[hidden], .shade[hidden] { display: none; }
+.shade { position: absolute; inset: 0; background: rgba(2,6,12,.86); pointer-events: none; }
 .hud { position: absolute; width: 11.2cqw; padding: .55cqw .7cqw; border-radius: .55cqw; background: rgba(6,12,20,.8); border: .07cqw solid color-mix(in srgb, var(--c) 70%, transparent); box-shadow: 0 0 1.2cqw color-mix(in srgb, var(--c) 30%, transparent), inset 0 0 .8cqw rgba(255,255,255,.03); backdrop-filter: blur(3px); font-size: .74cqw; line-height: 1.55; pointer-events: none; }
 .hud.off { --c: #6c7f92 !important; }
 .hud .r { display: flex; justify-content: space-between; gap: .5cqw; }
@@ -352,6 +354,48 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     {id: "op", key: "tinhieu_opmlp", c: "#ff9a3d", name: "OP + MLP", tag: "BOT TÍN HIỆU", sign: [1330, 506, 218, 46], hud: [1468, 760], floor: [[1360, 700], [1520, 690], [1440, 650]]}
   ];
   var BOT_ROOMS = ROOMS.filter(function (r) { return r.key; });
+  // Leo 10/12: only bots in use get a room. A signal bot counts as in use when it sent within 24 h; in-use bots are
+  // spread over the signal rooms in a balanced way (LAYOUT by how many), the other rooms go dark with no sign, panel or staff.
+  // Each room is named after the strategy its bot runs now. SHADE = the dark cover of an empty room (picture pixels).
+  var SIG_SLOTS = ["fvg", "ema", "h4", "ha", "op"], byId = {}, HOME = {};
+  ROOMS.forEach(function (r) { byId[r.id] = r; r.home = r.key; r.homeName = r.name; r.homeTag = r.tag; if (r.key && r.id !== "main") HOME[r.key] = r.id; });
+  var LAYOUT = {1: ["h4"], 2: ["ema", "h4"], 3: ["ema", "h4", "fvg"], 4: ["ema", "h4", "ha", "op"], 5: ["fvg", "ema", "h4", "ha", "op"]};
+  var SHADE = {fvg: "112,36 532,36 524,270 110,270", ema: "24,270 500,270 500,504 24,504", h4: "1176,270 1652,270 1652,504 1176,504",
+    ha: "8,506 442,506 442,832 8,802", op: "1226,506 1666,506 1666,802 1226,832"};
+  var STRAT_NAME = {FVG_GOLD: "FVG GOLD EA", HA_M1: "HEIKIN ASHI", EMA_PB: "EMA 8/21 PULLBACK", GOLD_H4: "H4 MA200", MA_SR: "MA200 + S/R",
+    EMA_SR: "EMA 9/21 + S/R", FVG_OB: "FVG + OB", SMMA: "SMMA + RSI", OP_MLP: "OP + MLP", VSA_SWEEP: "QUÉT THANH KHOẢN",
+    EMA3: "SCALPING 3 EMA", ENGULF_RSI: "EMA200 + RSI", SWING_TRAP: "SWING TRAP"};
+  function inUse(d) { return !!(d && d.updated && Date.now() - d.updated < 24 * 3600e3); }
+  var layoutKey = "";
+  function layout() {
+    if (officeOk !== true) return;
+    var keys = SIG_SLOTS.map(function (id) { return byId[id].home; }).filter(function (k) { return inUse(office[k]); });
+    var assign = {};
+    if (!keys.length) SIG_SLOTS.forEach(function (id) { assign[id] = byId[id].home; }); // nothing in use: show every room as before
+    else {
+      var slots = LAYOUT[keys.length], rest = [];
+      keys.forEach(function (k) { var h = HOME[k]; if (slots.indexOf(h) >= 0 && !assign[h]) assign[h] = k; else rest.push(k); });
+      slots.forEach(function (id) { if (!assign[id]) assign[id] = rest.shift(); });
+    }
+    var sig = JSON.stringify(assign); if (sig === layoutKey) return; layoutKey = sig;
+    SIG_SLOTS.forEach(function (id) {
+      var r = byId[id]; r.key = assign[id] || ""; r.empty = !r.key;
+      signs[id].hidden = r.empty; if (huds[id]) huds[id].hidden = r.empty; shades[id].hidden = !r.empty;
+    });
+    BOT_ROOMS = ROOMS.filter(function (r) { return r.key; });
+    if (byId[selected] && byId[selected].empty) selected = "main";
+    staff.forEach(function (p) { if (p.r.empty && p.mode !== "sit") sitDown(p); });
+  }
+  function nameRooms() {
+    ROOMS.forEach(function (r) {
+      var d = room(r), name = r.homeName, tag = r.homeTag;
+      if (r.id === "main") { if (d && d.strategy) tag = "VÀO LỆNH · " + String(d.strategy).toUpperCase(); }
+      else if (r.key && d && d.strategy) name = STRAT_NAME[d.strategy] || String(d.strategy).replace(/_/g, " ");
+      if (name === r.name && tag === r.tag && signs[r.id].dataset.done) return;
+      r.name = name; r.tag = tag; signs[r.id].dataset.done = "1";
+      signs[r.id].innerHTML = "<div>" + esc(name) + "<small>" + esc(tag) + "</small></div>"; signs[r.id].setAttribute("aria-label", name);
+    });
+  }
 
   var office = {}, site = null, selected = "main", officeOk = null, siteOk = null;
   var presses = {}; // signal key -> {phase, text, cls, ...} while a press is on its way (this page only)
@@ -506,7 +550,11 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   var scene = document.getElementById("scene");
   function pctX(x) { return (x / IW * 100) + "%"; } function pctY(y) { return (y / IH * 100) + "%"; }
   function mk(cls, html) { var d = document.createElement("div"); d.className = cls; if (html) d.innerHTML = html; return d; }
-  var signs = {}, huds = {};
+  var signs = {}, huds = {}, shades = {};
+  SIG_SLOTS.forEach(function (id) {
+    var pts = SHADE[id].split(" ").map(function (q) { var a = q.split(","); return pctX(+a[0]) + " " + pctY(+a[1]); });
+    var sh = mk("shade"); sh.style.clipPath = "polygon(" + pts.join(",") + ")"; sh.hidden = true; scene.appendChild(sh); shades[id] = sh;
+  });
   ROOMS.forEach(function (r) {
     var s = mk("sign", "<div>" + esc(r.name) + "<small>" + esc(r.tag) + "</small></div>");
     s.style.cssText = "--c:" + r.c + ";left:" + pctX(r.sign[0]) + ";top:" + pctY(r.sign[1]) + ";width:" + pctX(r.sign[2]) + ";height:" + pctY(r.sign[3]);
@@ -517,6 +565,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     if (r.hud) { var h = mk("hud"); h.style.cssText = "--c:" + r.c + ";left:" + pctX(r.hud[0]) + ";top:" + pctY(r.hud[1]); scene.appendChild(h); huds[r.id] = h; }
   });
   function drawScene() {
+    nameRooms();
     ROOMS.forEach(function (r) {
       var v = view(r), off = v.state === "off";
       signs[r.id].classList.toggle("off", off && r.id !== "tower");
@@ -579,6 +628,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   function near(pt) { return Math.hypot(COFFEE[0][0] - pt[0], COFFEE[0][1] - pt[1]) < Math.hypot(COFFEE[1][0] - pt[0], COFFEE[1][1] - pt[1]) ? COFFEE[0] : COFFEE[1]; }
   function sitDown(p) { p.mode = "sit"; p.target = null; p.pos = p.seat.slice(); place(p); p.el.classList.add("sit"); p.el.classList.remove("cheer"); p.timer = 8 + Math.random() * 22; }
   function decide(p) {
+    if (p.r.empty) { p.timer = 10; return; }
     if (asleep(p)) { p.timer = 6 + Math.random() * 10; if (p.i === 0 && Math.random() < 0.5) say(p, "💤", 4); return; }
     var x = Math.random();
     if (x < 0.22) walkTo(p, near(p.seat), "go", function () { say(p, pick(["☕ Cafe cái đã", "Pha ly cafe…", "Hết đường rồi à?"]), 3); p.mode = "wait"; p.timer = 3 + Math.random() * 3;
@@ -644,7 +694,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   function dimWalkers() {
     staff.forEach(function (p) {
       p.el.classList.toggle("off", asleep(p));
-      p.el.hidden = away(p);
+      p.el.hidden = away(p) || !!p.r.empty;
       if (away(p) && p.mode !== "sit") sitDown(p);
     });
   }
@@ -656,11 +706,11 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     siteTrades().forEach(function (t) { if (t.closedAt && /^(TP|SL)$/.test(t.status)) out.push({r: ROOMS[1], k: "main|" + t.signalAt + "|" + t.closedAt, st: t.status, side: t.side, metal: t.metal}); });
     BOT_ROOMS.forEach(function (r) {
       if (r.id === "main") return; var d = room(r);
-      if (d && d.trades) { d.trades.forEach(function (t) { if (t.c && /^(TP|SL)$/.test(t.s)) out.push({r: r, k: r.id + "|" + t.a + "|" + t.c, st: t.s, side: t.side === "LONG" ? "MUA" : "BÁN", metal: t.metal}); }); return; }
+      if (d && d.trades) { d.trades.forEach(function (t) { if (t.c && /^(TP|SL)$/.test(t.s)) out.push({r: r, k: r.key + "|" + t.a + "|" + t.c, st: t.s, side: t.side === "LONG" ? "MUA" : "BÁN", metal: t.metal}); }); return; }
       // v1.0.14 sends no trade list: its event lines ("Chạm TP BÁN VÀNG" / "Dính SL ...") tell the same.
       ((d && d.log) || []).forEach(function (e) {
         var m = /^(Chạm TP|Dính SL) (MUA|BÁN) (\S+)/.exec(e.text || ""); if (!m || (e.at || 0) < sinceMs()) return;
-        out.push({r: r, k: r.id + "|log|" + e.at + "|" + e.text, st: m[1] === "Chạm TP" ? "TP" : "SL", side: m[2], metal: ({"VÀNG": "GOLD", "BẠC": "SILVER", "DẦU": "OIL"})[m[3]] || m[3]});
+        out.push({r: r, k: r.key + "|log|" + e.at + "|" + e.text, st: m[1] === "Chạm TP" ? "TP" : "SL", side: m[2], metal: ({"VÀNG": "GOLD", "BẠC": "SILVER", "DẦU": "OIL"})[m[3]] || m[3]});
       });
     });
     return out;
@@ -854,7 +904,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   var toastEl = document.getElementById("toast"), tt;
   function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; clearTimeout(tt); tt = setTimeout(function () { toastEl.hidden = true; }, 3500); }
   var drawTimer = null;
-  function draw() { clearTimeout(drawTimer); drawTimer = setTimeout(function () { drawScene(); drawTop(); drawSigs(); drawTrades(); drawDetail(); dimWalkers(); checkCloses(); }, 60); }
+  function draw() { clearTimeout(drawTimer); drawTimer = setTimeout(function () { layout(); drawScene(); drawTop(); drawSigs(); drawTrades(); drawDetail(); dimWalkers(); checkCloses(); }, 60); }
 
   // ---- data: two live streams (rooms, main bot's page snapshot); polling when streams do not work ----
   function applyAt(obj, path, data, patch) {
