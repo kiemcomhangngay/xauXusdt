@@ -876,14 +876,15 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     };
     dbPut(q, req).then(function () {
       var poll = function () {
-        if (++tries > 15) { dbDel(q); done(false, false, "❌ Bot chính không trả lời trong 45 giây (đang tắt, sai mã tài khoản hoặc Firebase lỗi). Yêu cầu đã rút lại, bot chính KHÔNG làm gì."); return; }
+        if (++tries > 90) { dbDel(q); done(false, false, "❌ Bot chính không trả lời trong 45 giây (đang tắt, sai mã tài khoản hoặc Firebase lỗi). Yêu cầu đã rút lại, bot chính KHÔNG làm gì."); return; }
         dbGet(ack).then(function (r) {
-          if (!r) { setTimeout(poll, 3000); return; }
+          if (!r) { setTimeout(poll, 500); return; }
           dbDel(ack);
           done(r.ok === true, r.ask === true, r.text || (r.ok ? (undo ? "🗑 Đã hủy lệnh chờ." : "✅ Đã vào " + what + ".") : "❌ Bot chính không vào lệnh."));
-        }).catch(function () { setTimeout(poll, 3000); });
+        }).catch(function () { setTimeout(poll, 500); });
       };
-      setTimeout(poll, 2500);
+      // Leo 10/12: bot chính v1.9.104 nghe Firebase, nhận nút ngay → hỏi trả lời mỗi 0,5 giây (trước 3 giây), vẫn tối đa 45 giây.
+      setTimeout(poll, 500);
     }).catch(function (err) { done(false, false, "❌ Không gửi được tới bot chính: " + err.message); });
   }
 
