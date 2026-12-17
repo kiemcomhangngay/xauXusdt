@@ -365,6 +365,8 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   var STRAT_NAME = {FVG_GOLD: "FVG GOLD EA", HA_M1: "HEIKIN ASHI", EMA_PB: "EMA 8/21 PULLBACK", GOLD_H4: "H4 MA200", MA_SR: "MA200 + S/R",
     EMA_SR: "EMA 9/21 + S/R", FVG_OB: "FVG + OB", SMMA: "SMMA + RSI", OP_MLP: "OP + MLP", VSA_SWEEP: "QUÉT THANH KHOẢN",
     EMA3: "SCALPING 3 EMA", ENGULF_RSI: "EMA200 + RSI", SWING_TRAP: "SWING TRAP"};
+  var TK2 = "main_tk2"; // Leo 17/12: room key of the second trading bot (gói TK2)
+  function isMain(r) { return r.id === "main" || r.key === TK2; } // rooms of bots that place real orders
   function inUse(d) { return !!(d && d.updated && Date.now() - d.updated < 24 * 3600e3); }
   var layoutKey = "";
   function layout() {
@@ -377,7 +379,11 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
       keys.forEach(function (k) { var h = HOME[k]; if (slots.indexOf(h) >= 0 && !assign[h]) assign[h] = k; else rest.push(k); });
       slots.forEach(function (id) { if (!assign[id]) assign[id] = rest.shift(); });
     }
-    var sig = JSON.stringify(assign); if (sig === layoutKey) return; layoutKey = sig;
+    // Leo 17/12: the second trading bot (tài khoản phụ, office/main_tk2) takes the backtest room while it is in use.
+    var tk2 = inUse(office[TK2]) ? TK2 : "";
+    var sig = JSON.stringify(assign) + tk2; if (sig === layoutKey) return; layoutKey = sig;
+    byId.bt.key = tk2; byId.bt.c = tk2 ? "#ffd24d" : "#b07bff"; delete signs.bt.dataset.done;
+    signs.bt.style.setProperty("--c", byId.bt.c); if (huds.bt) huds.bt.style.setProperty("--c", byId.bt.c);
     SIG_SLOTS.forEach(function (id) {
       var r = byId[id]; r.key = assign[id] || ""; r.empty = !r.key;
       signs[id].hidden = r.empty; if (huds[id]) huds[id].hidden = r.empty; shades[id].hidden = !r.empty;
@@ -390,6 +396,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     ROOMS.forEach(function (r) {
       var d = room(r), name = r.homeName, tag = r.homeTag;
       if (r.id === "main") { if (d && d.strategy) tag = "VÀO LỆNH · " + String(d.strategy).toUpperCase(); }
+      else if (r.key === TK2) { name = "BOT TK2 · BINGX"; tag = "TÀI KHOẢN PHỤ" + (d && d.strategy ? " · " + String(d.strategy).toUpperCase() : ""); }
       else if (r.key && d && d.strategy) name = STRAT_NAME[d.strategy] || String(d.strategy).replace(/_/g, " ");
       if (name === r.name && tag === r.tag && signs[r.id].dataset.done) return;
       r.name = name; r.tag = tag; signs[r.id].dataset.done = "1";
@@ -403,7 +410,8 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
 
   function room(r) { return r && r.key ? office[r.key] : null; }
   function online(d) { return !!(d && d.updated && Date.now() - d.updated < 180e3); }
-  function pressed() { var m = office.main; return (m && m.pressed) || {}; }
+  function pressed(bot) { var m = office[bot || "main"]; return (m && m.pressed) || {}; }
+  function botOf(r) { return r && r.key === TK2 ? TK2 : "main"; } // which trading bot a room's buttons go to
 
   // Main bot numbers from its signal page snapshot (cyberwhale): open trades, today's / 7 days' result.
   // Leo 27/11: the main bot's room counts only what its signal page shows (cyberwhale is already cut by the admin settings
@@ -440,9 +448,9 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   // from the admin setting trang_tu_ngay). Older copies only send totals, used as they are.
   // The signal page keeps the admin date in cyberwhale/stats/since (ms; missing = no date set).
   function sinceMs() { return (site && ((site.stats && site.stats.since) || site.since)) || 0; }
-  function sigNumbers(d) {
+  function sigNumbers(d, all) {
     if (!d || !d.trades) return null;
-    var since = sinceMs(), now = Date.now(), today = vnDay(now), r = {today: 0, wins30: 0, losses30: 0, open: 0, log: []};
+    var since = all ? 0 : sinceMs(), now = Date.now(), today = vnDay(now), r = {today: 0, wins30: 0, losses30: 0, open: 0, log: []};
     d.trades.forEach(function (t) {
       if (!t || (t.a || 0) < since) return;
       var side = t.side === "LONG" ? "MUA" : "BÁN", metal = METAL[t.metal] || t.metal || "";
@@ -468,6 +476,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
 
   function roomLog(r) {
     if (r.id === "main") return siteOk ? siteNumbers().log : ((room(r) || {}).log || []);
+    if (r.key === TK2) { var g2 = sigNumbers(room(r), true); return g2 ? g2.log : ((room(r) || {}).log || []); } // real orders: no "tín hiệu" wording
     var g = sigNumbers(room(r)), since = sinceMs();
     var list = g ? g.log : ((room(r) || {}).log || []).filter(function (e) { return (e.at || 0) >= since; });
     return list.map(function (e) { return {at: e.at, text: sigText(e.text)}; });
@@ -488,7 +497,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
         more: BOT_ROOMS.map(function (x) { var dd = room(x); return [x.name, dd ? (online(dd) ? "đang chạy" : "lần cuối " + when(dd.updated)) : "chưa nối"]; }),
         log: allLog().slice(0, 8)};
     }
-    if (r.id === "bt") return {state: "idle", label: "CHẠY TRÊN MÁY", rows: [["Ứng dụng", "BACKTEST"], ["Kết quả", "xem trong app"]],
+    if (r.id === "bt" && !r.key) return {state: "idle", label: "CHẠY TRÊN MÁY", rows: [["Ứng dụng", "BACKTEST"], ["Kết quả", "xem trong app"]],
       more: [["Cách dùng", "mở app BACKTEST trên máy"], ["Số trên web", "chưa nối (app không chạy liên tục)"]], log: []};
     if (r.id === "ai") return {state: "idle", label: "AI NHẬN XÉT", rows: [["Nhận xét", "mỗi tín hiệu"], ["Xem ở", "Telegram", "g"]],
       more: [["Đang có", "AI (Claude) nhận xét mỗi tín hiệu bot chính vào lệnh, gửi Telegram"], ["Bật / tắt", "admin › ai_nhanxet"],
@@ -499,12 +508,13 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
       var mainOn = online(office.main);
       return {state: mainOn ? "run" : "off", label: mainOn ? "SẴN SÀNG" : "BOT CHÍNH TẮT",
         rows: [["Lệnh nút chờ khớp", String(placed), placed ? "g" : ""], ["Lệnh nút đã khớp", String(filled)], ["Bấm trên web", String(deskLog.length)]],
-        more: [["Đường đi", "web / Telegram → bot chính"], ["Tài khoản bot chính", (office.main && office.main.account) || "—"]],
+        more: [["Đường đi", "web / Telegram → bot chính"], ["Tài khoản bot chính", (office.main && office.main.account) || "—"]]
+          .concat(office[TK2] ? [["Tài khoản bot TK2", office[TK2].account || "—"]] : []),
         log: deskLog.slice(0, 8)};
     }
     if (!d) return {state: "off", label: "CHƯA NỐI", rows: [["Cần", "bản bot mới"], ["Gửi số", "chưa có"]],
       more: [["Ghi chú", r.id === "main" ? "Cài bản bot chính mới (v1.9.99) để phòng này có số." : "Cài bản tín hiệu mới (v1.0.14) và điền link nút vào lệnh."]], log: []};
-    var label = on ? (r.id === "main" ? (d.paused ? "DỪNG VÀO LỆNH" : d.live ? (d.testnet ? "LIVE DEMO" : "LIVE THẬT") : "GIẤY") : "ĐANG CHẠY") : "MẤT KẾT NỐI · " + when(d.updated);
+    var label = on ? (isMain(r) ? (d.paused ? "DỪNG VÀO LỆNH" : d.live ? (d.testnet ? "LIVE DEMO" : "LIVE THẬT") : "GIẤY") : "ĐANG CHẠY") : "MẤT KẾT NỐI · " + when(d.updated);
     var log = roomLog(r).map(function (e) { return [when(e.at), e.text]; });
     if (r.id === "main") {
       var sn = siteNumbers(), td = result(sn.todayUsd, sn.todayPct, sn.showUsd), wk = result(sn.weekUsd, sn.weekPct, sn.showUsd);
@@ -512,6 +522,13 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
         rows: [["Lệnh đang mở", siteOk ? String(sn.open) : String(s.open || 0)], ["Lãi / lỗ hôm nay", siteOk ? td[0] : "—", siteOk ? td[1] : ""], ["Win 30 ngày", win30(siteOk ? sn.stats : d)]],
         more: [["Win 30 ngày (chi tiết)", win30(siteOk ? sn.stats : d, true)], ["Chiến lược", d.strategy || d.tag || "—"], ["Lệnh chờ", String(siteOk ? sn.pending : s.pending || 0)], ["Lãi / lỗ 7 ngày", siteOk ? wk[0] : "—"],
           ["Tín hiệu hôm nay", String(siteOk ? sn.today : s.today || 0)], ["Chờ bấm", String(s.waiting || 0)], ["Cập nhật", when(d.updated)]], log: log};
+    }
+    if (r.key === TK2) {
+      var t2 = sigNumbers(d, true) || {};
+      return {state: on ? (d.paused ? "soon" : "run") : "off", label: label,
+        rows: [["Lệnh đang mở", String(s.open || 0)], ["Lệnh chờ", String(s.pending || 0)], ["Win 30 ngày", win30(t2.stats || d)]],
+        more: [["Win 30 ngày (chi tiết)", win30(t2.stats || d, true)], ["Chiến lược", d.strategy || d.tag || "—"], ["Tài khoản web", d.account || "—"],
+          ["Tín hiệu hôm nay", String(s.today || 0)], ["Chờ bấm", String(s.waiting || 0)], ["Cập nhật", when(d.updated)]], log: log};
     }
     var g = sigNumbers(d);
     return {state: on ? "run" : "off", label: label,
@@ -529,19 +546,19 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
 
   // Waiting signals of every room, newest first; those already filled through a button are not listed (they are running orders now).
   function waiting() {
-    var list = [], p = pressed(), now = Date.now();
+    var list = [], now = Date.now();
     BOT_ROOMS.forEach(function (r) {
-      var d = room(r); if (!d || !d.signals) return;
+      var d = room(r), bot = botOf(r), p = pressed(bot); if (!d || !d.signals) return;
       Object.keys(d.signals).forEach(function (k) {
         var s = d.signals[k]; if (!s || !s.entry) return;
         if (s.expMs && s.expMs <= now) return;
         var st = p[k] || s.button || null;
         if (st === "filled") return;
-        list.push({key: k, room: r, s: s, state: st, online: online(d)});
+        list.push({key: k, id: bot + "|" + k, bot: bot, room: r, s: s, state: st, online: online(d)});
       });
     });
     var seen = {};
-    list = list.filter(function (x) { if (seen[x.key]) return false; seen[x.key] = 1; return true; }); // same signal in two rooms: once
+    list = list.filter(function (x) { if (seen[x.id]) return false; seen[x.id] = 1; return true; }); // same signal in two rooms (same bot): once
     list.sort(function (a, b) { return (b.s.at || 0) - (a.s.at || 0); });
     return list;
   }
@@ -706,7 +723,7 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     siteTrades().forEach(function (t) { if (t.closedAt && /^(TP|SL)$/.test(t.status)) out.push({r: ROOMS[1], k: "main|" + t.signalAt + "|" + t.closedAt, st: t.status, side: t.side, metal: t.metal}); });
     BOT_ROOMS.forEach(function (r) {
       if (r.id === "main") return; var d = room(r);
-      if (d && d.trades) { d.trades.forEach(function (t) { if (t.c && /^(TP|SL)$/.test(t.s)) out.push({r: r, k: r.key + "|" + t.a + "|" + t.c, st: t.s, side: t.side === "LONG" ? "MUA" : "BÁN", metal: t.metal}); }); return; }
+      if (d && d.trades) { d.trades.forEach(function (t) { if (t.c && /^(TP|SL)$/.test(t.s)) out.push({r: r, real: r.key === TK2, k: r.key + "|" + t.a + "|" + t.c, st: t.s, side: t.side === "LONG" ? "MUA" : "BÁN", metal: t.metal}); }); return; }
       // v1.0.14 sends no trade list: its event lines ("Chạm TP BÁN VÀNG" / "Dính SL ...") tell the same.
       ((d && d.log) || []).forEach(function (e) {
         var m = /^(Chạm TP|Dính SL) (MUA|BÁN) (\S+)/.exec(e.text || ""); if (!m || (e.at || 0) < sinceMs()) return;
@@ -720,8 +737,9 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     if (!seenClose) { if (officeOk == null) return; seenClose = {}; list.forEach(function (x) { seenClose[x.k] = 1; }); return; }
     list.forEach(function (x) {
       if (seenClose[x.k]) return; seenClose[x.k] = 1;
-      var what = (x.r.id === "main" ? "" : "tín hiệu ") + (x.st === "TP" ? "chạm TP " : (x.r.id === "main" ? "dính SL " : "chạm SL ")) + x.side + " " + (METAL[x.metal] || x.metal || "")
-        + (x.r.id === "main" ? "" : " (theo dõi giá, không phải lệnh thật)");
+      var real = x.r.id === "main" || x.real;
+      var what = (x.real ? "TK2 " : "") + (real ? "" : "tín hiệu ") + (x.st === "TP" ? "chạm TP " : (real ? "dính SL " : "chạm SL ")) + x.side + " " + (METAL[x.metal] || x.metal || "")
+        + (real ? "" : " (theo dõi giá, không phải lệnh thật)");
       if (x.st === "TP") celebrate(x.r, what); else grumble(x.r, what);
     });
   }
@@ -763,6 +781,8 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     var m = office.main, pm = document.getElementById("pMain");
     pm.className = "pill " + (online(m) ? (m.paused ? "warn" : "ok") : "bad");
     pm.innerHTML = '<span class="dot"></span>' + (m ? (online(m) ? "Bot chính · " + (m.paused ? "dừng vào lệnh" : m.live ? (m.testnet ? "LIVE DEMO" : "LIVE THẬT") : "giấy") : "Bot chính mất kết nối") : "Bot chính chưa nối");
+    var m2 = office[TK2]; // Leo 17/12: second trading bot, only when it has sent
+    if (m2) pm.innerHTML += " · TK2 " + (online(m2) ? (m2.paused ? "dừng" : m2.live ? (m2.testnet ? "DEMO" : "THẬT") : "giấy") : "mất kết nối");
     var pl = document.getElementById("pLink");
     pl.className = "pill " + (officeOk ? "ok" : officeOk === false ? "bad" : "");
     pl.innerHTML = '<span class="dot"></span>' + (officeOk ? "Firebase trực tiếp" : officeOk === false ? "Mất kết nối Firebase" : "Đang nối…");
@@ -827,26 +847,27 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
   var sigs = document.getElementById("sigs");
   function sideOf(s) { return s.side === "LONG" ? ["MUA", "buy"] : ["BÁN", "sell"]; }
   function drawSigs() {
-    var list = waiting(), mainOn = online(office.main) && office.main.account;
+    var list = waiting();
     if (!list.length) { sigs.innerHTML = '<div class="empty">Không có tín hiệu nào đang chờ bấm.</div>'; return; }
     sigs.innerHTML = list.map(function (x) {
-      var s = x.s, sd = sideOf(s), p = presses[x.key] || {}, metal = METAL[s.metal] || s.metal, type = s.type || "LIMIT";
+      var mainOn = online(office[x.bot]) && office[x.bot].account, who = x.bot === TK2 ? "bot TK2" : "bot chính";
+      var s = x.s, sd = sideOf(s), p = presses[x.id] || {}, metal = METAL[s.metal] || s.metal, type = s.type || "LIMIT";
       var head = '<div><div class="who">' + esc(x.room.name) + (s.strategy ? " · " + esc(s.strategy) : "") + " · " + esc(when(s.at)) + " · " + esc(left(s.expMs)) + "</div>"
         + '<div class="what"><span class="side ' + sd[1] + '">' + sd[0] + "</span>" + esc(metal) + " " + esc(type) + " " + px(s.entry) + "</div>"
         + '<div class="lv">SL ' + px(s.sl) + " · TP " + px(s.tp) + "</div></div>";
-      var b = "", k = esc(x.key);
+      var b = "", k = esc(x.id);
       if (p.phase === "confirm") b = '<button class="btn yes" data-k="' + k + '" data-a="go">✔ Xác nhận ' + (p.market ? "MARKET" : esc(type) + " " + px(s.entry)) + '</button><button class="btn" data-k="' + k + '" data-a="back">✖</button>';
-      else if (p.phase === "send") b = '<span class="btn" aria-busy="true">⏳ Đang gửi bot chính…</span>';
+      else if (p.phase === "send") b = '<span class="btn" aria-busy="true">⏳ Đang gửi ' + who + '…</span>';
       else if (p.phase === "ask") b = '<button class="btn cancel" data-k="' + k + '" data-a="cancel">Hủy lệnh chờ cũ rồi vào</button><button class="btn yes" data-k="' + k + '" data-a="keep">Giữ, vẫn vào</button><button class="btn" data-k="' + k + '" data-a="back">Thôi</button>';
       else if (x.state === "placed") b = '<span class="btn done">✅ Đã vào ' + sd[0] + " " + px(s.entry) + '</span><button class="btn cancel" data-k="' + k + '" data-a="undo"' + (mainOn ? "" : " disabled") + ">🗑 Hủy lệnh</button>";
       else b = '<button class="btn limit" data-k="' + k + '" data-a="limit"' + (mainOn ? "" : " disabled") + ">📥 " + esc(type) + " " + px(s.entry) + '</button><button class="btn market" data-k="' + k + '" data-a="market"' + (mainOn ? "" : " disabled") + ">⚡ MARKET</button>";
-      var msg = p.text ? '<div class="msg ' + (p.cls || "") + '">' + esc(p.text) + "</div>" : (!mainOn ? '<div class="msg">Bot chính đang tắt hoặc chưa cài bản mới, chưa bấm được.</div>' : "");
+      var msg = p.text ? '<div class="msg ' + (p.cls || "") + '">' + esc(p.text) + "</div>" : (!mainOn ? '<div class="msg">' + (x.bot === TK2 ? "Bot TK2" : "Bot chính") + ' đang tắt hoặc chưa cài bản mới, chưa bấm được.</div>' : "");
       return '<div class="sig">' + head + '<div class="btns">' + b + "</div>" + msg + "</div>";
     }).join("");
   }
   sigs.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button[data-k]"); if (!b || b.disabled) return;
-    var key = b.dataset.k, a = b.dataset.a, x = waiting().filter(function (y) { return y.key === key; })[0];
+    var key = b.dataset.k, a = b.dataset.a, x = waiting().filter(function (y) { return y.id === key; })[0];
     if (!x) return;
     var p = presses[key] = presses[key] || {};
     if (a === "limit" || a === "market") { p.phase = "confirm"; p.market = a === "market"; p.text = ""; }
@@ -859,8 +880,8 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
 
   // Same request the signal edition sends: private/orderq/<account>/<id>, answer in private/orderack/<account>/<id>.
   function send(x, market, mode) {
-    var s = x.s, acc = office.main && office.main.account, p = presses[x.key] = presses[x.key] || {};
-    if (!acc) { p.phase = ""; p.text = "Bot chính chưa gửi mã tài khoản."; p.cls = "bad"; return; }
+    var s = x.s, bot = office[x.bot], acc = bot && bot.account, p = presses[x.id] = presses[x.id] || {}, who = x.bot === TK2 ? "Bot TK2" : "Bot chính";
+    if (!acc) { p.phase = ""; p.text = who + " chưa gửi mã tài khoản."; p.cls = "bad"; return; }
     var undo = mode === "undo", sd = sideOf(s), metal = METAL[s.metal] || s.metal;
     var what = undo ? "HỦY " + sd[0] + " " + metal + " " + px(s.entry) : sd[0] + " " + metal + " " + (market ? "MARKET" : (s.type || "LIMIT") + " " + px(s.entry));
     var id = "web" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + (undo ? "u" : mode[0]);
@@ -872,23 +893,23 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     var tries = 0;
     var done = function (ok, askAgain, text) {
       p.phase = askAgain && !undo ? "ask" : ""; p.text = text; p.cls = ok ? "ok" : askAgain ? "" : "bad";
-      deskLog.unshift([hm(Date.now()), what + " → " + (ok ? (undo ? "đã hủy" : "đã vào") : askAgain ? (undo ? "đã khớp, không hủy" : "hỏi lệnh chờ cũ") : "không vào")]);
+      deskLog.unshift([hm(Date.now()), (x.bot === TK2 ? "TK2 · " : "") + what + " → " + (ok ? (undo ? "đã hủy" : "đã vào") : askAgain ? (undo ? "đã khớp, không hủy" : "hỏi lệnh chờ cũ") : "không vào")]);
       drawSigs(); drawScene();
-      if (ok) toast((undo ? "🗑 " : "✅ ") + what + (undo ? ": đã hủy, 2 nút hiện lại." : ": bot chính đã vào lệnh."));
-      if (ok) setTimeout(function () { if (presses[x.key] && !presses[x.key].phase) { delete presses[x.key]; drawSigs(); } }, 8000);
+      if (ok) toast((undo ? "🗑 " : "✅ ") + what + (undo ? ": đã hủy, 2 nút hiện lại." : ": " + who.toLowerCase() + " đã vào lệnh."));
+      if (ok) setTimeout(function () { if (presses[x.id] && !presses[x.id].phase) { delete presses[x.id]; drawSigs(); } }, 8000);
     };
     dbPut(q, req).then(function () {
       var poll = function () {
-        if (++tries > 90) { dbDel(q); done(false, false, "❌ Bot chính không trả lời trong 45 giây (đang tắt, sai mã tài khoản hoặc Firebase lỗi). Yêu cầu đã rút lại, bot chính KHÔNG làm gì."); return; }
+        if (++tries > 90) { dbDel(q); done(false, false, "❌ " + who + " không trả lời trong 45 giây (đang tắt, sai mã tài khoản hoặc Firebase lỗi). Yêu cầu đã rút lại, " + who.toLowerCase() + " KHÔNG làm gì."); return; }
         dbGet(ack).then(function (r) {
           if (!r) { setTimeout(poll, 500); return; }
           dbDel(ack);
-          done(r.ok === true, r.ask === true, r.text || (r.ok ? (undo ? "🗑 Đã hủy lệnh chờ." : "✅ Đã vào " + what + ".") : "❌ Bot chính không vào lệnh."));
+          done(r.ok === true, r.ask === true, r.text || (r.ok ? (undo ? "🗑 Đã hủy lệnh chờ." : "✅ Đã vào " + what + ".") : "❌ " + who + " không vào lệnh."));
         }).catch(function () { setTimeout(poll, 500); });
       };
       // Leo 10/12: bot chính v1.9.104 nghe Firebase, nhận nút ngay → hỏi trả lời mỗi 0,5 giây (trước 3 giây), vẫn tối đa 45 giây.
       setTimeout(poll, 500);
-    }).catch(function (err) { done(false, false, "❌ Không gửi được tới bot chính: " + err.message); });
+    }).catch(function (err) { done(false, false, "❌ Không gửi được tới " + who.toLowerCase() + ": " + err.message); });
   }
 
   // ---- room detail ----
