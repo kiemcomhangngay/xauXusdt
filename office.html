@@ -888,6 +888,8 @@ main { min-width: 0; padding-block: 12px 22px; padding-left: 16px; padding-right
     var req = undo ? {coin: COIN[s.metal] || "vang", side: s.side, type: "UNDO", entry: "0", key: s.code, from: "web", at: Date.now()}
       : {coin: COIN[s.metal] || "vang", side: s.side, type: market ? "MARKET" : "LIMIT", entry: String(s.entry), expMs: s.expMs || 0,
          strategy: s.strategy || "", pending: mode, key: s.code, from: "web", at: Date.now()};
+    // Leo 18/12: a signal bot's own gold TP / SL (pips) go with the press, the main bot then uses them.
+    if (!undo && s.tpPips > 0) { req.tpPips = String(s.tpPips); req.slPips = String(s.slPips >= 0 ? s.slPips : 0); }
     p.phase = "send"; p.text = ""; p.market = market;
     var q = "private/orderq/" + encodeURIComponent(acc) + "/" + id, ack = "private/orderack/" + encodeURIComponent(acc) + "/" + id;
     var tries = 0;
